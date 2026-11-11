@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oapi-codegen/oapi-codegen/HEAD/configuration-schema.json
+package: api
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+  embedded-spec: true
+output: oapi.gen.go
+output-options:
+  nullable-type: true
+compatibility:
+  # id, createdAt etc. are readOnly but always returned: keep them plain values, not pointers.
+  disable-required-readonly-as-pointer: true

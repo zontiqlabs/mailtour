@@ -1,0 +1,1448 @@
+openapi: 3.1.0
+info:
+  title: TourGarden API
+  version: 0.1.0
+  description: |-
+    TourGarden is a place where tour bookings live. It stores a tenant's tours and bookings.
+    Bookings are created by hand through this API or from booking emails that platforms send
+    and the tenant forwards to TourGarden.
+
+    There are three kinds of keys, all sent as `Authorization: Bearer <key>`:
+
+    - the **master key** (from the configuration) manages tenants;
+    - a **tenant key** (returned when a tenant is created) manages that tenant's data;
+    - the **inbound key** (from the configuration) is only for handing over received emails.
+
+    IDs are UUIDs (version 7, so they sort by creation time). Times are RFC 3339.
+tags:
+  - name: inbound
+    description: Handing over received emails
+  - name: emails
+    description: Booking emails the tenant forwarded
+  - name: email-senders
+    description: Addresses the tenant forwards booking emails from
+  - name: bookings
+    description: Bookings of the tenant's tours
+  - name: tours
+    description: Tours the tenant sells
+  - name: tenants
+    description: Organizations using TourGarden
+  - name: health
+    description: Service health
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Check health
+      description: Needs no key. 503 while the service cannot reach its database.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        '503':
+          description: The service cannot handle requests right now.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - health
+      security:
+        - {}
+  /v1/bookings:
+    get:
+      operationId: listBookings
+      summary: List bookings
+      description: Sorted by `activityTime`, earliest first. Canceled bookings are included.
+      parameters:
+        - $ref: '#/components/parameters/PageParameters.limit'
+        - $ref: '#/components/parameters/PageParameters.cursor'
+        - name: activityFrom
+          in: query
+          required: false
+          description: Only bookings at or after this time.
+          schema:
+            type: string
+            format: date-time
+          explode: false
+        - name: activityTo
+          in: query
+          required: false
+          description: Only bookings before this time.
+          schema:
+            type: string
+            format: date-time
+          explode: false
+        - name: tourId
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/uuid'
+          explode: false
+        - name: platform
+          in: query
+          required: false
+          description: Only bookings from this platform.
+          schema:
+            type: string
+          explode: false
+        - name: reference
+          in: query
+          required: false
+          description: Only bookings with this platform reference.
+          schema:
+            type: string
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - bookings
+      security:
+        - TenantKey: []
+    post:
+      operationId: createBooking
+      summary: Create a booking
+      description: 400 if the tour does not exist.
+      parameters: []
+      responses:
+        '201':
+          description: A resource was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - bookings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewBooking'
+      security:
+        - TenantKey: []
+  /v1/bookings/{bookingId}:
+    get:
+      operationId: getBooking
+      summary: Get a booking
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - bookings
+      security:
+        - TenantKey: []
+    patch:
+      operationId: updateBooking
+      summary: Change a booking
+      description: |-
+        Cancel by setting `status` to `canceled`. `null` clears an optional field. 409 for bookings made
+        from emails.
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The request conflicts with the current state of the resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - bookings
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/BookingMergePatchUpdate'
+      security:
+        - TenantKey: []
+    delete:
+      operationId: deleteBooking
+      summary: Delete a booking
+      description: Removes the booking for good. 409 for bookings made from emails.
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '204':
+          description: A successful request without a response body.
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The request conflicts with the current state of the resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - bookings
+      security:
+        - TenantKey: []
+  /v1/email-senders:
+    get:
+      operationId: listEmailSenders
+      summary: List email senders
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailSenderList'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - email-senders
+      security:
+        - TenantKey: []
+    post:
+      operationId: createEmailSender
+      summary: Add an email sender
+      description: 409 if this or another tenant already has the address.
+      parameters: []
+      responses:
+        '201':
+          description: A resource was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailSender'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The request conflicts with the current state of the resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - email-senders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEmailSender'
+      security:
+        - TenantKey: []
+  /v1/email-senders/{emailSenderId}:
+    delete:
+      operationId: deleteEmailSender
+      summary: Remove an email sender
+      parameters:
+        - name: emailSenderId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '204':
+          description: A successful request without a response body.
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - email-senders
+      security:
+        - TenantKey: []
+  /v1/emails:
+    get:
+      operationId: listEmails
+      summary: List emails
+      description: Newest first.
+      parameters:
+        - $ref: '#/components/parameters/PageParameters.limit'
+        - $ref: '#/components/parameters/PageParameters.cursor'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailPage'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - emails
+      security:
+        - TenantKey: []
+  /v1/emails/{emailId}:
+    get:
+      operationId: getEmail
+      summary: Get an email
+      parameters:
+        - name: emailId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Email'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - emails
+      security:
+        - TenantKey: []
+  /v1/emails/{emailId}/raw:
+    get:
+      operationId: downloadRawEmail
+      summary: Download the raw email
+      parameters:
+        - name: emailId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The email as received.
+          content:
+            message/rfc822:
+              schema:
+                contentMediaType: message/rfc822
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - emails
+      security:
+        - TenantKey: []
+  /v1/emails/{emailId}/retry:
+    post:
+      operationId: retryEmail
+      summary: Read an email again
+      description: |-
+        Sets a processed or failed email back to `pending` so it is read again. 409 if it is already
+        pending.
+      parameters:
+        - name: emailId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Email'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The request conflicts with the current state of the resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - emails
+      security:
+        - TenantKey: []
+  /v1/inbound-emails:
+    post:
+      operationId: receiveInboundEmail
+      summary: Hand over a received email
+      description: |-
+        Called by the mail receiver for every email sent to the shared inbound address. The receiver
+        is expected to have checked the sender (SPF). At most 10 MB.
+      parameters:
+        - name: X-Envelope-From
+          in: header
+          required: true
+          description: The envelope sender (SMTP `MAIL FROM`).
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboundEmailResult'
+        '202':
+          description: The request was accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboundEmailResult'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: The request body is too large.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - inbound
+      requestBody:
+        required: true
+        content:
+          message/rfc822:
+            schema:
+              contentMediaType: message/rfc822
+      security:
+        - InboundKey: []
+  /v1/tenant:
+    get:
+      operationId: getCurrentTenant
+      summary: Get the key's tenant
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tenants
+      security:
+        - TenantKey: []
+  /v1/tenants:
+    get:
+      operationId: listTenants
+      summary: List tenants
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantList'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tenants
+      security:
+        - MasterKey: []
+    post:
+      operationId: createTenant
+      summary: Create a tenant
+      parameters: []
+      responses:
+        '201':
+          description: A resource was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewTenant'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tenants
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTenant'
+      security:
+        - MasterKey: []
+  /v1/tenants/{tenantId}:
+    get:
+      operationId: getTenant
+      summary: Get a tenant
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tenants
+      security:
+        - MasterKey: []
+    patch:
+      operationId: updateTenant
+      summary: Change a tenant
+      description: 'Tenants are never deleted: set `disabled` instead.'
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tenants
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/TenantMergePatchUpdate'
+      security:
+        - MasterKey: []
+  /v1/tenants/{tenantId}/rotate-key:
+    post:
+      operationId: rotateTenantKey
+      summary: Replace a tenant's key
+      description: The old key stops working at once.
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantApiKey'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tenants
+      security:
+        - MasterKey: []
+  /v1/tours:
+    get:
+      operationId: listTours
+      summary: List tours
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TourList'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tours
+      security:
+        - TenantKey: []
+    post:
+      operationId: createTour
+      summary: Create a tour
+      parameters: []
+      responses:
+        '201':
+          description: A resource was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tour'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The request conflicts with the current state of the resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tours
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTour'
+      security:
+        - TenantKey: []
+  /v1/tours/{tourId}:
+    get:
+      operationId: getTour
+      summary: Get a tour
+      parameters:
+        - name: tourId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tour'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tours
+      security:
+        - TenantKey: []
+    patch:
+      operationId: updateTour
+      summary: Change a tour
+      description: 'Renaming is allowed: bookings refer to the tour by ID.'
+      parameters:
+        - name: tourId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tour'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The request conflicts with the current state of the resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tours
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: '#/components/schemas/TourMergePatchUpdate'
+      security:
+        - TenantKey: []
+    delete:
+      operationId: deleteTour
+      summary: Delete a tour
+      description: Not allowed while any booking refers to the tour (409).
+      parameters:
+        - name: tourId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '204':
+          description: A successful request without a response body.
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The request conflicts with the current state of the resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - tours
+      security:
+        - TenantKey: []
+components:
+  parameters:
+    PageParameters.cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `nextCursor` of the previous page.
+      schema:
+        type: string
+      explode: false
+    PageParameters.limit:
+      name: limit
+      in: query
+      required: false
+      description: The maximum number of items to return.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 50
+      explode: false
+  schemas:
+    Booking:
+      type: object
+      required:
+        - id
+        - tourId
+        - status
+        - activityTime
+        - tickets
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+          readOnly: true
+        tourId:
+          $ref: '#/components/schemas/uuid'
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+          description: A canceled booking can be made active again.
+        activityTime:
+          type: string
+          format: date-time
+          description: When the tour starts. A booking date without a time is 00:00 in the tenant's time zone.
+        tickets:
+          $ref: '#/components/schemas/Tickets'
+          description: At least one ticket.
+        customer:
+          $ref: '#/components/schemas/Customer'
+        pickupAddress:
+          type: string
+        source:
+          $ref: '#/components/schemas/BookingSource'
+          description: Absent for bookings made through this API.
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      description: |-
+        A booking of a tour. Bookings made from emails carry a `source` and can only be changed by
+        further emails. Bookings without a `source` were made through this API and can be changed here.
+    BookingMergePatchUpdate:
+      type: object
+      properties:
+        tourId:
+          $ref: '#/components/schemas/uuid'
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+          description: A canceled booking can be made active again.
+        activityTime:
+          type: string
+          format: date-time
+          description: When the tour starts. A booking date without a time is 00:00 in the tenant's time zone.
+        tickets:
+          $ref: '#/components/schemas/TicketsMergePatchUpdate'
+          description: At least one ticket.
+        customer:
+          anyOf:
+            - $ref: '#/components/schemas/CustomerMergePatchUpdateOrCreate'
+            - type: 'null'
+        pickupAddress:
+          anyOf:
+            - type: string
+            - type: 'null'
+      description: |-
+        A booking of a tour. Bookings made from emails carry a `source` and can only be changed by
+        further emails. Bookings without a `source` were made through this API and can be changed here.
+    BookingPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Booking'
+        nextCursor:
+          type: string
+          description: Pass as `cursor` to get the next page. Absent on the last page.
+      description: One page of a list.
+    BookingSource:
+      type: object
+      required:
+        - platform
+        - reference
+      properties:
+        platform:
+          type: string
+          description: 'The booking platform: lowercase letters and digits only, such as `getyourguide`.'
+        reference:
+          type: string
+          description: The platform's booking reference.
+      description: Where a booking came from.
+    BookingStatus:
+      type: string
+      enum:
+        - active
+        - canceled
+    CreateEmailSender:
+      type: object
+      required:
+        - address
+      properties:
+        address:
+          type: string
+          format: email
+          description: Stored lowercase with any `+tag` removed. Unique across all tenants.
+      description: |-
+        An address the tenant forwards booking emails from. Incoming emails are assigned to a tenant by
+        their envelope sender.
+    CreateTenant:
+      type: object
+      required:
+        - name
+        - timeZone
+      properties:
+        name:
+          type: string
+          minLength: 1
+        timeZone:
+          type: string
+          description: An IANA time zone, such as `Europe/Lisbon`. Booking dates without a time are read as 00:00 in this zone.
+      description: An organization whose tours and bookings TourGarden stores.
+    CreateTour:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Unique within the tenant, ignoring case.
+      description: A tour the tenant sells. Booking emails are matched to tours by name.
+    Customer:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+      description: The person who booked.
+    CustomerMergePatchUpdateOrCreate:
+      type: object
+      properties:
+        name:
+          anyOf:
+            - type: string
+            - type: 'null'
+        phone:
+          anyOf:
+            - type: string
+            - type: 'null'
+        email:
+          anyOf:
+            - type: string
+            - type: 'null'
+      description: The person who booked.
+    Email:
+      type: object
+      required:
+        - id
+        - receivedAt
+        - envelopeFrom
+        - from
+        - subject
+        - status
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        receivedAt:
+          type: string
+          format: date-time
+        envelopeFrom:
+          type: string
+          description: 'The envelope sender: the address that forwarded the email.'
+        from:
+          type: string
+          description: The `From` header. Empty if missing.
+        subject:
+          type: string
+          description: The `Subject` header. Empty if missing.
+        status:
+          $ref: '#/components/schemas/EmailStatus'
+      description: |-
+        A booking email the tenant forwarded. TourGarden reads it and creates, changes or cancels the
+        booking it describes. A booking is rebuilt from all of its emails in the order they were received.
+    EmailPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Email'
+        nextCursor:
+          type: string
+          description: Pass as `cursor` to get the next page. Absent on the last page.
+      description: One page of a list.
+    EmailSender:
+      type: object
+      required:
+        - id
+        - address
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+          readOnly: true
+        address:
+          type: string
+          format: email
+          description: Stored lowercase with any `+tag` removed. Unique across all tenants.
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      description: |-
+        An address the tenant forwards booking emails from. Incoming emails are assigned to a tenant by
+        their envelope sender.
+    EmailSenderList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmailSender'
+      description: 'A list that has no pages: every item is returned at once.'
+    EmailStatus:
+      type: string
+      enum:
+        - pending
+        - processed
+        - failed
+    HealthStatus:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+      description: The service is up.
+    InboundEmailOutcome:
+      type: string
+      enum:
+        - stored
+        - duplicate
+        - unknown_sender
+    InboundEmailResult:
+      type: object
+      required:
+        - result
+      properties:
+        result:
+          $ref: '#/components/schemas/InboundEmailOutcome'
+      description: What happened to a received email.
+    NewBooking:
+      type: object
+      required:
+        - tourId
+        - activityTime
+        - tickets
+      properties:
+        tourId:
+          $ref: '#/components/schemas/uuid'
+        activityTime:
+          type: string
+          format: date-time
+        tickets:
+          $ref: '#/components/schemas/TicketsInput'
+        customer:
+          $ref: '#/components/schemas/Customer'
+        pickupAddress:
+          type: string
+      description: A booking made through this API.
+    NewTenant:
+      type: object
+      required:
+        - tenant
+        - apiKey
+      properties:
+        tenant:
+          $ref: '#/components/schemas/Tenant'
+        apiKey:
+          type: string
+          description: "The tenant's key. It is returned only here: TourGarden stores a hash of it."
+      description: A new tenant and its key.
+    Problem:
+      type: object
+      required:
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          description: A URI identifying the kind of problem.
+          default: about:blank
+        title:
+          type: string
+          description: A short summary of the kind of problem.
+        status:
+          type: integer
+          format: int32
+          description: The HTTP status code.
+        detail:
+          type: string
+          description: What went wrong in this case.
+      description: An error, as RFC 9457 problem details.
+    Tenant:
+      type: object
+      required:
+        - id
+        - name
+        - timeZone
+        - disabled
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+          readOnly: true
+        name:
+          type: string
+          minLength: 1
+        timeZone:
+          type: string
+          description: An IANA time zone, such as `Europe/Lisbon`. Booking dates without a time are read as 00:00 in this zone.
+        disabled:
+          type: boolean
+          description: A disabled tenant's key is refused, and its incoming emails are stored as `failed`.
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      description: An organization whose tours and bookings TourGarden stores.
+    TenantApiKey:
+      type: object
+      required:
+        - apiKey
+      properties:
+        apiKey:
+          type: string
+          description: "The tenant's key. It is returned only here: TourGarden stores a hash of it."
+      description: A tenant's new key.
+    TenantList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tenant'
+      description: 'A list that has no pages: every item is returned at once.'
+    TenantMergePatchUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        timeZone:
+          type: string
+          description: An IANA time zone, such as `Europe/Lisbon`. Booking dates without a time are read as 00:00 in this zone.
+        disabled:
+          type: boolean
+          description: A disabled tenant's key is refused, and its incoming emails are stored as `failed`.
+      description: An organization whose tours and bookings TourGarden stores.
+    Tickets:
+      type: object
+      required:
+        - adults
+        - children
+        - infants
+        - seniors
+      properties:
+        adults:
+          type: integer
+          format: int32
+          minimum: 0
+        children:
+          type: integer
+          format: int32
+          minimum: 0
+        infants:
+          type: integer
+          format: int32
+          minimum: 0
+        seniors:
+          type: integer
+          format: int32
+          minimum: 0
+      description: Ticket counts by category. Other categories in booking emails count as adults.
+    TicketsInput:
+      type: object
+      properties:
+        adults:
+          type: integer
+          format: int32
+          minimum: 0
+          default: 0
+        children:
+          type: integer
+          format: int32
+          minimum: 0
+          default: 0
+        infants:
+          type: integer
+          format: int32
+          minimum: 0
+          default: 0
+        seniors:
+          type: integer
+          format: int32
+          minimum: 0
+          default: 0
+      description: Ticket counts for a new booking. A missing category is 0. At least one ticket is required.
+    TicketsMergePatchUpdate:
+      type: object
+      properties:
+        adults:
+          type: integer
+          format: int32
+          minimum: 0
+        children:
+          type: integer
+          format: int32
+          minimum: 0
+        infants:
+          type: integer
+          format: int32
+          minimum: 0
+        seniors:
+          type: integer
+          format: int32
+          minimum: 0
+      description: Ticket counts by category. Other categories in booking emails count as adults.
+    Tour:
+      type: object
+      required:
+        - id
+        - name
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+          readOnly: true
+        name:
+          type: string
+          minLength: 1
+          description: Unique within the tenant, ignoring case.
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      description: A tour the tenant sells. Booking emails are matched to tours by name.
+    TourList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tour'
+      description: 'A list that has no pages: every item is returned at once.'
+    TourMergePatchUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Unique within the tenant, ignoring case.
+      description: A tour the tenant sells. Booking emails are matched to tours by name.
+    uuid:
+      type: string
+      format: uuid
+      description: A UUID (version 7, so IDs sort by creation time).
+  securitySchemes:
+    MasterKey:
+      type: http
+      scheme: Bearer
+      description: The master key from the configuration. Manages tenants.
+    TenantKey:
+      type: http
+      scheme: Bearer
+      description: "A tenant's API key. It determines the tenant: every request made with it acts on that tenant's data."
+    InboundKey:
+      type: http
+      scheme: Bearer
+      description: The inbound key from the configuration. Only for handing over received emails.

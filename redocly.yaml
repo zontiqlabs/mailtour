@@ -1,0 +1,7 @@
+extends:
+  - recommended
+rules:
+  # Each deployment has its own address.
+  no-empty-servers: off
+  # Private for now.
+  info-license: off
