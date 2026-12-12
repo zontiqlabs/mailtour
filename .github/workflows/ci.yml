@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      # Integration tests start PostgreSQL with testcontainers (Docker is on the runner).
+      - run: go test -race ./...
+
+  # Fails when the OpenAPI file, generated Go code or go.mod/go.sum are not up to date with their sources.
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: spec/package-lock.json
+      - run: npm ci --prefix spec
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: make generate
+      - run: go mod tidy
+      - name: Check that nothing changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status
+            git diff
+            echo "::error::Generated files are out of date: run 'make generate' and 'go mod tidy', then commit."
+            exit 1
+          fi
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0

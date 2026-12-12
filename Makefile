@@ -12,6 +12,10 @@ generate: spec
 build:
 	go build ./...
 
+# Needs golangci-lint (https://golangci-lint.run); CI runs the version pinned in .github/workflows/ci.yml.
+lint:
+	golangci-lint run ./...
+
 # Integration tests start PostgreSQL with testcontainers: Docker must be running.
 test:
 	go test ./...

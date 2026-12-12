@@ -43,7 +43,11 @@ func runTests(m *testing.M) int {
 		fmt.Fprintln(os.Stderr, "start postgres (is Docker running?):", err)
 		return 1
 	}
-	defer testcontainers.TerminateContainer(container)
+	defer func() {
+		if err := testcontainers.TerminateContainer(container); err != nil {
+			fmt.Fprintln(os.Stderr, "terminate postgres:", err)
+		}
+	}()
 
 	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
 	if err != nil {

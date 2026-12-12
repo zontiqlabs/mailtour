@@ -21,6 +21,8 @@ Implementation conventions:
 - HTTP runs on chi (oapi-codegen `chi-server`); auth and request validation against the contract run before handlers, in oapi-codegen's nethttp-middleware validator configured in `internal/api/auth.go`; request logging and panic recovery use `go-chi/httplog`;
 - tests are integration tests against PostgreSQL (testcontainers): `make test` needs Docker.
 
+CI (`.github/workflows/ci.yml`) runs the tests with `-race`, fails if `make generate` or `go mod tidy` change anything, and runs golangci-lint (`.golangci.yml`; locally `make lint`).
+
 Spec conventions:
 
 - routes under `/v1`, camelCase fields, `operationId` = verb + resource;
