@@ -12,7 +12,7 @@ Keys, all sent as `Authorization: Bearer <key>`:
 
 - **master key** (configuration): manages tenants;
 - **tenant key** (returned when a tenant is created): manages that tenant's tours, bookings and emails;
-- **inbound key** (configuration): hands over received emails.
+- **inbound email key** (configuration): hands over received emails.
 
 ## Development
 

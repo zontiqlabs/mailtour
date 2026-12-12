@@ -12,7 +12,8 @@ info:
 
     - the **master key** (from the configuration) manages tenants;
     - a **tenant key** (returned when a tenant is created) manages that tenant's data;
-    - the **inbound key** (from the configuration) is only for handing over received emails.
+    - the **inbound email key** (from the configuration) is used by the mail receiver, only to hand
+    over received emails.
 
     IDs are UUIDs (version 7, so they sort by creation time). Times are RFC 3339.
 tags:
@@ -475,7 +476,7 @@ paths:
             schema:
               contentMediaType: message/rfc822
       security:
-        - InboundKey: []
+        - InboundEmailKey: []
   /v1/tenant:
     get:
       operationId: getCurrentTenant
@@ -1327,7 +1328,9 @@ components:
       type: http
       scheme: Bearer
       description: "A tenant's API key. It determines the tenant: every request made with it acts on that tenant's data."
-    InboundKey:
+    InboundEmailKey:
       type: http
       scheme: Bearer
-      description: The inbound key from the configuration. Only for handing over received emails.
+      description: |-
+        The inbound email key from the configuration. Used by the mail receiver, only to hand over
+        received emails.

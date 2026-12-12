@@ -21,8 +21,11 @@ model TenantKey {
   scheme: "Bearer";
 }
 
-/** The inbound key from the configuration. Only for handing over received emails. */
-model InboundKey {
+/**
+ * The inbound email key from the configuration. Used by the mail receiver, only to hand over
+ * received emails.
+ */
+model InboundEmailKey {
   type: AuthType.http;
   scheme: "Bearer";
 }

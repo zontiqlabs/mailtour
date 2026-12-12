@@ -22,7 +22,8 @@ using OpenAPI;
  *
  * - the **master key** (from the configuration) manages tenants;
  * - a **tenant key** (returned when a tenant is created) manages that tenant's data;
- * - the **inbound key** (from the configuration) is only for handing over received emails.
+ * - the **inbound email key** (from the configuration) is used by the mail receiver, only to hand
+ *   over received emails.
  *
  * IDs are UUIDs (version 7, so they sort by creation time). Times are RFC 3339.
  */

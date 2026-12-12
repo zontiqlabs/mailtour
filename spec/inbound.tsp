@@ -25,7 +25,7 @@ model InboundEmailResult {
 }
 
 @route("/v1/inbound-emails")
-@useAuth(InboundKey)
+@useAuth(InboundEmailKey)
 @tag("inbound")
 interface InboundEmails {
   /**
