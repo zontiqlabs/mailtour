@@ -57,10 +57,6 @@ model Conflict is ProblemResponse<409>;
 @error
 model PayloadTooLarge is ProblemResponse<413>;
 
-/** The service cannot handle requests right now. */
-@error
-model ServiceUnavailable is ProblemResponse<503>;
-
 /** A list that has no pages: every item is returned at once. */
 @friendlyName("{name}List", T)
 model List<T> {

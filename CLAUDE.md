@@ -10,7 +10,7 @@ Never edit `openapi/openapi.yaml` or `*.gen.go` by hand: they are overwritten.
 
 Spec conventions:
 
-- routes under `/v1` (except `/healthz`), camelCase fields, `operationId` = verb + resource;
+- routes under `/v1`, camelCase fields, `operationId` = verb + resource;
 - every operation has a `@summary` and lists the errors it can return (`Shared` models in `spec/common.tsp`);
 - errors are RFC 9457 problem details (`application/problem+json`);
 - `PATCH` is a JSON Merge Patch (`MergePatchUpdate<T>`);

@@ -2,7 +2,6 @@ import "@typespec/http";
 import "@typespec/openapi";
 import "@typespec/openapi3";
 import "./common.tsp";
-import "./health.tsp";
 import "./tenants.tsp";
 import "./tours.tsp";
 import "./bookings.tsp";
@@ -29,7 +28,6 @@ using OpenAPI;
  */
 @service(#{ title: "TourGarden API" })
 @info(#{ version: "0.1.0" })
-@tagMetadata("health", #{ description: "Service health" })
 @tagMetadata("tenants", #{ description: "Organizations using TourGarden" })
 @tagMetadata("tours", #{ description: "Tours the tenant sells" })
 @tagMetadata("bookings", #{ description: "Bookings of the tenant's tours" })

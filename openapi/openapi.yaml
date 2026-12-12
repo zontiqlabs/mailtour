@@ -27,32 +27,7 @@ tags:
     description: Tours the tenant sells
   - name: tenants
     description: Organizations using TourGarden
-  - name: health
-    description: Service health
 paths:
-  /healthz:
-    get:
-      operationId: getHealth
-      summary: Check health
-      description: Needs no key. 503 while the service cannot reach its database.
-      parameters: []
-      responses:
-        '200':
-          description: The request has succeeded.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HealthStatus'
-        '503':
-          description: The service cannot handle requests right now.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-      tags:
-        - health
-      security:
-        - {}
   /v1/bookings:
     get:
       operationId: listBookings
@@ -1065,16 +1040,6 @@ components:
         - pending
         - processed
         - failed
-    HealthStatus:
-      type: object
-      required:
-        - status
-      properties:
-        status:
-          type: string
-          enum:
-            - ok
-      description: The service is up.
     InboundEmailOutcome:
       type: string
       enum:
