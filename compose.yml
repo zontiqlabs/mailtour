@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_USER: tourgarden
+      POSTGRES_DB: tourgarden
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tourgarden"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  tourgarden:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://tourgarden:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/tourgarden?sslmode=disable
+    ports:
+      - "8080:8080"
+
+volumes:
+  postgres-data:

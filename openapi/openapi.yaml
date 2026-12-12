@@ -1130,7 +1130,7 @@ components:
           pattern: ^[a-z2-7]{10}$
           description: |-
             Routes the tenant's forwarded emails. The tenant forwards to the shared inbound address
-            with `+<inboundTag>` added to its local part, e.g. `bookings+k7f3q9x2mz@…`. Generated when
+            with `+<inboundTag>` added to its local part, e.g. `bookings+k7f3q6x2mz@…`. Generated when
             the tenant is created; it cannot be changed. Keep it private: anyone who knows it can send
             emails to the tenant.
           readOnly: true
