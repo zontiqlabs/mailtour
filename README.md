@@ -14,12 +14,13 @@ Keys, all sent as `Authorization: Bearer <key>`:
 - **tenant key** (returned when a tenant is created): manages that tenant's tours, bookings and emails;
 - **inbound email key** (configuration): hands over received emails.
 
-## Development
+## Configuration
 
-Needs Node.js and Go.
+Environment variables:
 
-```sh
-npm --prefix spec install
-make spec       # compile and lint the contract
-make generate   # also regenerate the Go server code
-```
+| Variable            | Required | Description                                                       |
+|---------------------|----------|-------------------------------------------------------------------|
+| `DATABASE_URL`      | yes      | PostgreSQL connection string. Migrations run at startup.          |
+| `MASTER_KEY`        | yes      | The master key, at least 32 characters.                           |
+| `INBOUND_EMAIL_KEY` | yes      | The inbound email key, at least 32 characters, different from the master key. |
+| `LISTEN_ADDR`       | no       | HTTP listen address. Default `:8080`.                             |

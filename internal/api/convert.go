@@ -1,0 +1,109 @@
+package api
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/zontiqlabs/tourgarden/internal/db"
+)
+
+const defaultPageLimit = 50
+
+func pageLimit(limit *int32) int32 {
+	if limit == nil {
+		return defaultPageLimit
+	}
+	return *limit
+}
+
+// Cursors are opaque to clients: base64url-encoded JSON of the last item's sort key.
+
+type bookingCursor struct {
+	ActivityTime time.Time `json:"t"`
+	ID           uuid.UUID `json:"id"`
+}
+
+type emailCursor struct {
+	ID uuid.UUID `json:"id"`
+}
+
+func encodeCursor(v any) *string {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	s := base64.RawURLEncoding.EncodeToString(b)
+	return &s
+}
+
+func decodeCursor(s *string, v any) error {
+	if s == nil {
+		return nil
+	}
+	b, err := base64.RawURLEncoding.DecodeString(*s)
+	if err != nil || json.Unmarshal(b, v) != nil {
+		return badRequest("query parameter \"cursor\": not a cursor returned by this API")
+	}
+	return nil
+}
+
+func toTenant(t db.Tenant) Tenant {
+	return Tenant{
+		Id:         t.ID,
+		Name:       t.Name,
+		TimeZone:   t.TimeZone,
+		InboundTag: t.InboundTag,
+		Disabled:   t.Disabled,
+		CreatedAt:  t.CreatedAt,
+	}
+}
+
+func toTour(t db.Tour) Tour {
+	return Tour{Id: t.ID, Name: t.Name, CreatedAt: t.CreatedAt}
+}
+
+func toBooking(b db.Booking) Booking {
+	out := Booking{
+		Id:           b.ID,
+		TourId:       b.TourID,
+		Status:       BookingStatus(b.Status),
+		ActivityTime: b.ActivityTime,
+		Tickets: Tickets{
+			Adults:   b.Adults,
+			Children: b.Children,
+			Infants:  b.Infants,
+			Seniors:  b.Seniors,
+		},
+		PickupAddress: b.PickupAddress,
+		CreatedAt:     b.CreatedAt,
+	}
+	if b.CustomerName != nil || b.CustomerPhone != nil || b.CustomerEmail != nil {
+		out.Customer = &Customer{Name: b.CustomerName, Phone: b.CustomerPhone, Email: b.CustomerEmail}
+	}
+	if b.SourcePlatform != nil && b.SourceReference != nil {
+		out.Source = &BookingSource{Platform: *b.SourcePlatform, Reference: *b.SourceReference}
+	}
+	return out
+}
+
+func toEmail(e db.Email) Email {
+	return Email{
+		Id:           e.ID,
+		ReceivedAt:   e.ReceivedAt,
+		EnvelopeFrom: e.EnvelopeFrom,
+		From:         e.FromHeader,
+		Subject:      e.Subject,
+		Status:       EmailStatus(e.Status),
+	}
+}
+
+func mapSlice[T, U any](in []T, f func(T) U) []U {
+	out := make([]U, len(in))
+	for i, v := range in {
+		out[i] = f(v)
+	}
+	return out
+}

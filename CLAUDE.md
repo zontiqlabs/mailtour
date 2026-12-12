@@ -8,6 +8,19 @@ The API is spec-first.
 
 Never edit `openapi/openapi.yaml` or `*.gen.go` by hand: they are overwritten.
 
+Database changes:
+
+1. Add a new goose migration in `internal/db/migrations/` (never edit one that has shipped).
+2. Add or change queries in `internal/db/queries/*.sql`.
+3. Run `make generate` (sqlc runs as part of it), then use the generated methods on `db.Queries`.
+
+Implementation conventions:
+
+- tenant-owned queries always take `tenant_id`, taken only from `tenantFrom(ctx)`, never from the request;
+- handlers return errors with `badRequest`/`notFound`/`conflict` (`internal/api/problem.go`), only with statuses their operation declares; any other error becomes a 500 that hides details;
+- HTTP runs on chi (oapi-codegen `chi-server`); auth and request validation against the contract run before handlers, in oapi-codegen's nethttp-middleware validator configured in `internal/api/auth.go`; request logging and panic recovery use `go-chi/httplog`;
+- tests are integration tests against PostgreSQL (testcontainers): `make test` needs Docker.
+
 Spec conventions:
 
 - routes under `/v1`, camelCase fields, `operationId` = verb + resource;
