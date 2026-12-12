@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "spec": "tsp compile spec/main.tsp",
-    "lint": "redocly lint openapi/openapi.yaml"
+    "spec": "tsp compile main.tsp",
+    "lint": "redocly lint ../openapi/openapi.yaml"
   },
   "devDependencies": {
     "@redocly/cli": "2.88.0",

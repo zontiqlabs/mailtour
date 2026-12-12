@@ -13,7 +13,7 @@ updates:
   # Spec tooling. The @typespec/* packages are released together and must
   # stay on the same version, so they get their own group.
   - package-ecosystem: npm
-    directory: /
+    directory: /spec
     schedule:
       interval: weekly
     groups:

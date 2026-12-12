@@ -19,7 +19,7 @@ Keys, all sent as `Authorization: Bearer <key>`:
 Needs Node.js and Go.
 
 ```sh
-npm install
+npm --prefix spec install
 make spec       # compile and lint the contract
 make generate   # also regenerate the Go server code
 ```
