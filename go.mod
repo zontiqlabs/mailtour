@@ -1,6 +1,6 @@
 module github.com/zontiqlabs/tourgarden
 
-go 1.26.5
+go 1.27.5
 
 tool (
 	github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
