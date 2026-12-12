@@ -6,7 +6,6 @@ import "./health.tsp";
 import "./tenants.tsp";
 import "./tours.tsp";
 import "./bookings.tsp";
-import "./email_senders.tsp";
 import "./emails.tsp";
 import "./inbound.tsp";
 
@@ -16,7 +15,8 @@ using OpenAPI;
 /**
  * TourGarden is a place where tour bookings live. It stores a tenant's tours and bookings.
  * Bookings are created by hand through this API or from booking emails that platforms send
- * and the tenant forwards to TourGarden.
+ * and the tenant forwards to TourGarden: to the shared inbound address, tagged with the tenant's
+ * `inboundTag`.
  *
  * There are three kinds of keys, all sent as `Authorization: Bearer <key>`:
  *
@@ -32,7 +32,6 @@ using OpenAPI;
 @tagMetadata("tenants", #{ description: "Organizations using TourGarden" })
 @tagMetadata("tours", #{ description: "Tours the tenant sells" })
 @tagMetadata("bookings", #{ description: "Bookings of the tenant's tours" })
-@tagMetadata("email-senders", #{ description: "Addresses the tenant forwards booking emails from" })
 @tagMetadata("emails", #{ description: "Booking emails the tenant forwarded" })
 @tagMetadata("inbound", #{ description: "Handing over received emails" })
 namespace TourGarden;

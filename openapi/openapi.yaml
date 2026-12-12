@@ -5,7 +5,8 @@ info:
   description: |-
     TourGarden is a place where tour bookings live. It stores a tenant's tours and bookings.
     Bookings are created by hand through this API or from booking emails that platforms send
-    and the tenant forwards to TourGarden.
+    and the tenant forwards to TourGarden: to the shared inbound address, tagged with the tenant's
+    `inboundTag`.
 
     There are three kinds of keys, all sent as `Authorization: Bearer <key>`:
 
@@ -19,8 +20,6 @@ tags:
     description: Handing over received emails
   - name: emails
     description: Booking emails the tenant forwarded
-  - name: email-senders
-    description: Addresses the tenant forwards booking emails from
   - name: bookings
     description: Bookings of the tenant's tours
   - name: tours
@@ -275,97 +274,6 @@ paths:
         - bookings
       security:
         - TenantKey: []
-  /v1/email-senders:
-    get:
-      operationId: listEmailSenders
-      summary: List email senders
-      parameters: []
-      responses:
-        '200':
-          description: The request has succeeded.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EmailSenderList'
-        '401':
-          description: The key is missing or not valid for this request.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-      tags:
-        - email-senders
-      security:
-        - TenantKey: []
-    post:
-      operationId: createEmailSender
-      summary: Add an email sender
-      description: 409 if this or another tenant already has the address.
-      parameters: []
-      responses:
-        '201':
-          description: A resource was created.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EmailSender'
-        '400':
-          description: The request is invalid.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '401':
-          description: The key is missing or not valid for this request.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '409':
-          description: The request conflicts with the current state of the resource.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-      tags:
-        - email-senders
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateEmailSender'
-      security:
-        - TenantKey: []
-  /v1/email-senders/{emailSenderId}:
-    delete:
-      operationId: deleteEmailSender
-      summary: Remove an email sender
-      parameters:
-        - name: emailSenderId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/uuid'
-      responses:
-        '204':
-          description: A successful request without a response body.
-        '401':
-          description: The key is missing or not valid for this request.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '404':
-          description: The resource does not exist.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-      tags:
-        - email-senders
-      security:
-        - TenantKey: []
   /v1/emails:
     get:
       operationId: listEmails
@@ -510,13 +418,21 @@ paths:
       operationId: receiveInboundEmail
       summary: Hand over a received email
       description: |-
-        Called by the mail receiver for every email sent to the shared inbound address. The receiver
-        is expected to have checked the sender (SPF). At most 10 MB.
+        Called by the mail receiver for every email sent to the shared inbound address, once per
+        recipient. The email goes to the tenant whose `inboundTag` is the `+<tag>` part of the
+        recipient's local part (case is ignored). The receiver passes the recipient as it is.
+        At most 10 MB.
       parameters:
+        - name: X-Envelope-To
+          in: header
+          required: true
+          description: The envelope recipient (SMTP `RCPT TO`). It determines the tenant.
+          schema:
+            type: string
         - name: X-Envelope-From
           in: header
           required: true
-          description: The envelope sender (SMTP `MAIL FROM`).
+          description: The envelope sender (SMTP `MAIL FROM`). Stored with the email.
           schema:
             type: string
       responses:
@@ -1049,18 +965,6 @@ components:
       enum:
         - active
         - canceled
-    CreateEmailSender:
-      type: object
-      required:
-        - address
-      properties:
-        address:
-          type: string
-          format: email
-          description: Stored lowercase with any `+tag` removed. Unique across all tenants.
-      description: |-
-        An address the tenant forwards booking emails from. Incoming emails are assigned to a tenant by
-        their envelope sender.
     CreateTenant:
       type: object
       required:
@@ -1127,7 +1031,7 @@ components:
           format: date-time
         envelopeFrom:
           type: string
-          description: 'The envelope sender: the address that forwarded the email.'
+          description: The envelope sender (SMTP `MAIL FROM`).
         from:
           type: string
           description: The `From` header. Empty if missing.
@@ -1139,6 +1043,8 @@ components:
       description: |-
         A booking email the tenant forwarded. TourGarden reads it and creates, changes or cancels the
         booking it describes. A booking is rebuilt from all of its emails in the order they were received.
+        Other emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open
+        them with `downloadRawEmail`.
     EmailPage:
       type: object
       required:
@@ -1152,37 +1058,6 @@ components:
           type: string
           description: Pass as `cursor` to get the next page. Absent on the last page.
       description: One page of a list.
-    EmailSender:
-      type: object
-      required:
-        - id
-        - address
-        - createdAt
-      properties:
-        id:
-          $ref: '#/components/schemas/uuid'
-          readOnly: true
-        address:
-          type: string
-          format: email
-          description: Stored lowercase with any `+tag` removed. Unique across all tenants.
-        createdAt:
-          type: string
-          format: date-time
-          readOnly: true
-      description: |-
-        An address the tenant forwards booking emails from. Incoming emails are assigned to a tenant by
-        their envelope sender.
-    EmailSenderList:
-      type: object
-      required:
-        - items
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/EmailSender'
-      description: 'A list that has no pages: every item is returned at once.'
     EmailStatus:
       type: string
       enum:
@@ -1204,7 +1079,7 @@ components:
       enum:
         - stored
         - duplicate
-        - unknown_sender
+        - unknown_recipient
     InboundEmailResult:
       type: object
       required:
@@ -1271,6 +1146,7 @@ components:
         - id
         - name
         - timeZone
+        - inboundTag
         - disabled
         - createdAt
       properties:
@@ -1283,6 +1159,15 @@ components:
         timeZone:
           type: string
           description: An IANA time zone, such as `Europe/Lisbon`. Booking dates without a time are read as 00:00 in this zone.
+        inboundTag:
+          type: string
+          pattern: ^[a-z2-7]{10}$
+          description: |-
+            Routes the tenant's forwarded emails. The tenant forwards to the shared inbound address
+            with `+<inboundTag>` added to its local part, e.g. `bookings+k7f3q9x2mz@…`. Generated when
+            the tenant is created; it cannot be changed. Keep it private: anyone who knows it can send
+            emails to the tenant.
+          readOnly: true
         disabled:
           type: boolean
           description: A disabled tenant's key is refused, and its incoming emails are stored as `failed`.

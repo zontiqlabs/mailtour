@@ -22,12 +22,14 @@ enum EmailStatus {
 /**
  * A booking email the tenant forwarded. TourGarden reads it and creates, changes or cancels the
  * booking it describes. A booking is rebuilt from all of its emails in the order they were received.
+ * Other emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open
+ * them with `downloadRawEmail`.
  */
 model Email {
   id: uuid;
   receivedAt: utcDateTime;
 
-  /** The envelope sender: the address that forwarded the email. */
+  /** The envelope sender (SMTP `MAIL FROM`). */
   envelopeFrom: string;
 
   /** The `From` header. Empty if missing. */

@@ -19,6 +19,16 @@ model Tenant {
   /** An IANA time zone, such as `Europe/Lisbon`. Booking dates without a time are read as 00:00 in this zone. */
   timeZone: string;
 
+  /**
+   * Routes the tenant's forwarded emails. The tenant forwards to the shared inbound address
+   * with `+<inboundTag>` added to its local part, e.g. `bookings+k7f3q9x2mz@…`. Generated when
+   * the tenant is created; it cannot be changed. Keep it private: anyone who knows it can send
+   * emails to the tenant.
+   */
+  @visibility(Lifecycle.Read)
+  @pattern("^[a-z2-7]{10}$")
+  inboundTag: string;
+
   /** A disabled tenant's key is refused, and its incoming emails are stored as `failed`. */
   @visibility(Lifecycle.Read, Lifecycle.Update)
   disabled: boolean;

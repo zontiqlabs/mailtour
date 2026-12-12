@@ -9,14 +9,14 @@ using Shared;
 namespace TourGarden;
 
 enum InboundEmailOutcome {
-  /** Stored for the tenant that owns the envelope sender (202). */
+  /** Stored for the tenant whose inbound tag is in the recipient (202). */
   stored,
 
   /** Already received: nothing changed (200). */
   duplicate,
 
-  /** No tenant has the envelope sender: the email was dropped (200). */
-  unknown_sender,
+  /** The recipient has no tag, or no tenant has it: the email was dropped (200). */
+  unknown_recipient,
 }
 
 /** What happened to a received email. */
@@ -29,8 +29,10 @@ model InboundEmailResult {
 @tag("inbound")
 interface InboundEmails {
   /**
-   * Called by the mail receiver for every email sent to the shared inbound address. The receiver
-   * is expected to have checked the sender (SPF). At most 10 MB.
+   * Called by the mail receiver for every email sent to the shared inbound address, once per
+   * recipient. The email goes to the tenant whose `inboundTag` is the `+<tag>` part of the
+   * recipient's local part (case is ignored). The receiver passes the recipient as it is.
+   * At most 10 MB.
    */
   @summary("Hand over a received email")
   @post
@@ -38,7 +40,10 @@ interface InboundEmails {
   receive(
     @header contentType: "message/rfc822",
 
-    /** The envelope sender (SMTP `MAIL FROM`). */
+    /** The envelope recipient (SMTP `RCPT TO`). It determines the tenant. */
+    @header("X-Envelope-To") envelopeTo: string,
+
+    /** The envelope sender (SMTP `MAIL FROM`). Stored with the email. */
     @header("X-Envelope-From") envelopeFrom: string,
 
     @body email: bytes,
