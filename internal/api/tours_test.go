@@ -2,13 +2,14 @@ package api_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/zontiqlabs/tourgarden/internal/api"
 )
 
 func TestTours(t *testing.T) {
 	c := newClient(t)
-	_, key := c.newTenant()
+	tenant, key := c.newTenant()
 	_, otherKey := c.newTenant()
 
 	tour := c.newTour(key, "Sintra Day Trip")
@@ -35,9 +36,7 @@ func TestTours(t *testing.T) {
 	}
 
 	// A tour with bookings cannot be deleted.
-	c.expect(201, c.do("POST", "/v1/bookings", key, map[string]any{
-		"tourId": tour.Id, "activityTime": "2027-01-01T10:00:00Z", "tickets": map[string]any{"adults": 1},
-	}))
+	insertBooking(t, tenant.Id, tour.Id, "getyourguide", "GYG1", time.Date(2027, 1, 1, 10, 0, 0, 0, time.UTC))
 	c.expect(409, c.do("DELETE", "/v1/tours/"+tour.Id.String(), key, nil))
 	c.expect(204, c.do("DELETE", "/v1/tours/"+other.Id.String(), key, nil))
 	c.expect(404, c.do("DELETE", "/v1/tours/"+other.Id.String(), key, nil))

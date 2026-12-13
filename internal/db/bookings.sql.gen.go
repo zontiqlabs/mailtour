@@ -17,32 +17,32 @@ INSERT INTO bookings (
     id, tenant_id, tour_id, status, activity_time,
     adults, children, infants, seniors,
     customer_name, customer_phone, customer_email, pickup_address,
-    source_platform, source_reference
+    platform, reference
 ) VALUES (
     $1, $2, $3, $4, $5,
     $6, $7, $8, $9,
     $10, $11, $12, $13,
     $14, $15
 )
-RETURNING id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, source_platform, source_reference, created_at
+RETURNING id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, platform, reference, created_at, updated_at
 `
 
 type CreateBookingParams struct {
-	ID              uuid.UUID
-	TenantID        uuid.UUID
-	TourID          uuid.UUID
-	Status          string
-	ActivityTime    time.Time
-	Adults          int32
-	Children        int32
-	Infants         int32
-	Seniors         int32
-	CustomerName    *string
-	CustomerPhone   *string
-	CustomerEmail   *string
-	PickupAddress   *string
-	SourcePlatform  *string
-	SourceReference *string
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	TourID        uuid.UUID
+	Status        string
+	ActivityTime  time.Time
+	Adults        int32
+	Children      int32
+	Infants       int32
+	Seniors       int32
+	CustomerName  *string
+	CustomerPhone *string
+	CustomerEmail *string
+	PickupAddress *string
+	Platform      string
+	Reference     string
 }
 
 func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (Booking, error) {
@@ -60,8 +60,8 @@ func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (B
 		arg.CustomerPhone,
 		arg.CustomerEmail,
 		arg.PickupAddress,
-		arg.SourcePlatform,
-		arg.SourceReference,
+		arg.Platform,
+		arg.Reference,
 	)
 	var i Booking
 	err := row.Scan(
@@ -78,32 +78,16 @@ func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (B
 		&i.CustomerPhone,
 		&i.CustomerEmail,
 		&i.PickupAddress,
-		&i.SourcePlatform,
-		&i.SourceReference,
+		&i.Platform,
+		&i.Reference,
 		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
-const deleteBooking = `-- name: DeleteBooking :execrows
-DELETE FROM bookings WHERE tenant_id = $1 AND id = $2
-`
-
-type DeleteBookingParams struct {
-	TenantID uuid.UUID
-	ID       uuid.UUID
-}
-
-func (q *Queries) DeleteBooking(ctx context.Context, arg DeleteBookingParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteBooking, arg.TenantID, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const getBooking = `-- name: GetBooking :one
-SELECT id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, source_platform, source_reference, created_at FROM bookings WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, platform, reference, created_at, updated_at FROM bookings WHERE tenant_id = $1 AND id = $2
 `
 
 type GetBookingParams struct {
@@ -128,58 +112,27 @@ func (q *Queries) GetBooking(ctx context.Context, arg GetBookingParams) (Booking
 		&i.CustomerPhone,
 		&i.CustomerEmail,
 		&i.PickupAddress,
-		&i.SourcePlatform,
-		&i.SourceReference,
+		&i.Platform,
+		&i.Reference,
 		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getBookingForUpdate = `-- name: GetBookingForUpdate :one
-SELECT id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, source_platform, source_reference, created_at FROM bookings WHERE tenant_id = $1 AND id = $2 FOR UPDATE
-`
-
-type GetBookingForUpdateParams struct {
-	TenantID uuid.UUID
-	ID       uuid.UUID
-}
-
-func (q *Queries) GetBookingForUpdate(ctx context.Context, arg GetBookingForUpdateParams) (Booking, error) {
-	row := q.db.QueryRow(ctx, getBookingForUpdate, arg.TenantID, arg.ID)
-	var i Booking
-	err := row.Scan(
-		&i.ID,
-		&i.TenantID,
-		&i.TourID,
-		&i.Status,
-		&i.ActivityTime,
-		&i.Adults,
-		&i.Children,
-		&i.Infants,
-		&i.Seniors,
-		&i.CustomerName,
-		&i.CustomerPhone,
-		&i.CustomerEmail,
-		&i.PickupAddress,
-		&i.SourcePlatform,
-		&i.SourceReference,
-		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const listBookings = `-- name: ListBookings :many
-SELECT id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, source_platform, source_reference, created_at FROM bookings
+SELECT id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, platform, reference, created_at, updated_at FROM bookings
 WHERE tenant_id = $1
   AND ($2::timestamptz IS NULL OR activity_time >= $2)
   AND ($3::timestamptz IS NULL OR activity_time < $3)
   AND ($4::uuid IS NULL OR tour_id = $4)
-  AND ($5::text IS NULL OR source_platform = $5)
-  AND ($6::text IS NULL OR source_reference = $6)
-  AND ($7::timestamptz IS NULL
-       OR (activity_time, id) > ($7, $8::uuid))
+  AND ($5::text IS NULL OR platform = $5)
+  AND ($6::text IS NULL OR reference = $6)
+  AND ($7::timestamptz IS NULL OR updated_at >= $7)
+  AND ($8::timestamptz IS NULL
+       OR (activity_time, id) > ($8, $9::uuid))
 ORDER BY activity_time, id
-LIMIT $9
+LIMIT $10
 `
 
 type ListBookingsParams struct {
@@ -189,6 +142,7 @@ type ListBookingsParams struct {
 	TourID       *uuid.UUID
 	Platform     *string
 	Reference    *string
+	UpdatedSince *time.Time
 	AfterTime    *time.Time
 	AfterID      *uuid.UUID
 	RowLimit     int32
@@ -203,6 +157,7 @@ func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]B
 		arg.TourID,
 		arg.Platform,
 		arg.Reference,
+		arg.UpdatedSince,
 		arg.AfterTime,
 		arg.AfterID,
 		arg.RowLimit,
@@ -228,9 +183,10 @@ func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]B
 			&i.CustomerPhone,
 			&i.CustomerEmail,
 			&i.PickupAddress,
-			&i.SourcePlatform,
-			&i.SourceReference,
+			&i.Platform,
+			&i.Reference,
 			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -240,75 +196,4 @@ func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]B
 		return nil, err
 	}
 	return items, nil
-}
-
-const updateBooking = `-- name: UpdateBooking :one
-UPDATE bookings SET
-    tour_id = $1,
-    status = $2,
-    activity_time = $3,
-    adults = $4,
-    children = $5,
-    infants = $6,
-    seniors = $7,
-    customer_name = $8,
-    customer_phone = $9,
-    customer_email = $10,
-    pickup_address = $11
-WHERE tenant_id = $12 AND id = $13
-RETURNING id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, source_platform, source_reference, created_at
-`
-
-type UpdateBookingParams struct {
-	TourID        uuid.UUID
-	Status        string
-	ActivityTime  time.Time
-	Adults        int32
-	Children      int32
-	Infants       int32
-	Seniors       int32
-	CustomerName  *string
-	CustomerPhone *string
-	CustomerEmail *string
-	PickupAddress *string
-	TenantID      uuid.UUID
-	ID            uuid.UUID
-}
-
-func (q *Queries) UpdateBooking(ctx context.Context, arg UpdateBookingParams) (Booking, error) {
-	row := q.db.QueryRow(ctx, updateBooking,
-		arg.TourID,
-		arg.Status,
-		arg.ActivityTime,
-		arg.Adults,
-		arg.Children,
-		arg.Infants,
-		arg.Seniors,
-		arg.CustomerName,
-		arg.CustomerPhone,
-		arg.CustomerEmail,
-		arg.PickupAddress,
-		arg.TenantID,
-		arg.ID,
-	)
-	var i Booking
-	err := row.Scan(
-		&i.ID,
-		&i.TenantID,
-		&i.TourID,
-		&i.Status,
-		&i.ActivityTime,
-		&i.Adults,
-		&i.Children,
-		&i.Infants,
-		&i.Seniors,
-		&i.CustomerName,
-		&i.CustomerPhone,
-		&i.CustomerEmail,
-		&i.PickupAddress,
-		&i.SourcePlatform,
-		&i.SourceReference,
-		&i.CreatedAt,
-	)
-	return i, err
 }

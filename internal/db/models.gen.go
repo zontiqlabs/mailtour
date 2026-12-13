@@ -11,34 +11,52 @@ import (
 )
 
 type Booking struct {
-	ID              uuid.UUID
-	TenantID        uuid.UUID
-	TourID          uuid.UUID
-	Status          string
-	ActivityTime    time.Time
-	Adults          int32
-	Children        int32
-	Infants         int32
-	Seniors         int32
-	CustomerName    *string
-	CustomerPhone   *string
-	CustomerEmail   *string
-	PickupAddress   *string
-	SourcePlatform  *string
-	SourceReference *string
-	CreatedAt       time.Time
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	TourID        uuid.UUID
+	Status        string
+	ActivityTime  time.Time
+	Adults        int32
+	Children      int32
+	Infants       int32
+	Seniors       int32
+	CustomerName  *string
+	CustomerPhone *string
+	CustomerEmail *string
+	PickupAddress *string
+	Platform      string
+	Reference     string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type BookingChange struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	BookingID uuid.UUID
+	EmailID   uuid.UUID
+	Action    string
+	Summary   string
+	Fields    []byte
+	CreatedAt time.Time
 }
 
 type Email struct {
-	ID           uuid.UUID
-	TenantID     uuid.UUID
-	ReceivedAt   time.Time
-	EnvelopeFrom string
-	FromHeader   string
-	Subject      string
-	Status       string
-	Sha256       []byte
-	Size         int64
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	ReceivedAt      time.Time
+	EnvelopeFrom    string
+	FromHeader      string
+	Subject         string
+	Status          string
+	Sha256          []byte
+	Size            int64
+	FailureReason   *string
+	ProcessedAt     *time.Time
+	LlmModel        *string
+	LlmAnswer       []byte
+	LlmInputTokens  *int32
+	LlmOutputTokens *int32
 }
 
 type EmailRaw struct {

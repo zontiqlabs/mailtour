@@ -20,10 +20,30 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
-	"github.com/oapi-codegen/nullable"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for BookingAction.
+const (
+	Cancel BookingAction = "cancel"
+	Create BookingAction = "create"
+	Update BookingAction = "update"
+)
+
+// Valid indicates whether the value is a known member of the BookingAction enum.
+func (e BookingAction) Valid() bool {
+	switch e {
+	case Cancel:
+		return true
+	case Create:
+		return true
+	case Update:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for BookingStatus.
 const (
@@ -85,8 +105,8 @@ func (e InboundEmailOutcome) Valid() bool {
 	}
 }
 
-// Booking A booking of a tour. Bookings made from emails carry a `source` and can only be changed by
-// further emails. Bookings without a `source` were made through this API and can be changed here.
+// Booking A booking of a tour. Bookings are made and changed only by booking emails; this API reads them.
+// A cancellation sets `status` to `canceled`. Bookings are never deleted.
 type Booking struct {
 	// ActivityTime When the tour starts. A booking date without a time is 00:00 in the tenant's time zone.
 	ActivityTime time.Time `json:"activityTime"`
@@ -99,35 +119,44 @@ type Booking struct {
 	Id            Uuid    `json:"id"`
 	PickupAddress *string `json:"pickupAddress,omitempty"`
 
-	// Source Absent for bookings made through this API.
-	Source *BookingSource `json:"source,omitempty"`
+	// Platform The booking platform: lowercase letters and digits only, such as `getyourguide`.
+	Platform string `json:"platform"`
 
-	// Status A canceled booking can be made active again.
-	Status BookingStatus `json:"status"`
+	// Reference The platform's booking reference.
+	Reference string        `json:"reference"`
+	Status    BookingStatus `json:"status"`
 
 	// Tickets At least one ticket.
 	Tickets Tickets `json:"tickets"`
 
 	// TourId A UUID (version 7, so IDs sort by creation time).
 	TourId Uuid `json:"tourId"`
+
+	// UpdatedAt When an email last changed the booking. Equal to `createdAt` until then.
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-// BookingMergePatchUpdate A booking of a tour. Bookings made from emails carry a `source` and can only be changed by
-// further emails. Bookings without a `source` were made through this API and can be changed here.
-type BookingMergePatchUpdate struct {
-	// ActivityTime When the tour starts. A booking date without a time is 00:00 in the tenant's time zone.
-	ActivityTime  *time.Time                                          `json:"activityTime,omitempty"`
-	Customer      nullable.Nullable[CustomerMergePatchUpdateOrCreate] `json:"customer,omitempty"`
-	PickupAddress nullable.Nullable[string]                           `json:"pickupAddress,omitempty"`
+// BookingAction defines model for BookingAction.
+type BookingAction string
 
-	// Status A canceled booking can be made active again.
-	Status *BookingStatus `json:"status,omitempty"`
+// BookingChange What one email did to a booking.
+type BookingChange struct {
+	Action    BookingAction `json:"action"`
+	CreatedAt time.Time     `json:"createdAt"`
 
-	// Tickets At least one ticket.
-	Tickets *TicketsMergePatchUpdate `json:"tickets,omitempty"`
+	// EmailId The email that made the change.
+	EmailId Uuid `json:"emailId"`
 
-	// TourId A UUID (version 7, so IDs sort by creation time).
-	TourId *Uuid `json:"tourId,omitempty"`
+	// Fields The fields that changed. A `create` lists every field it set.
+	Fields []FieldChange `json:"fields"`
+
+	// Summary A short description of the email, written by the model that read it.
+	Summary string `json:"summary"`
+}
+
+// BookingChangeList A list that has no pages: every item is returned at once.
+type BookingChangeList struct {
+	Items []BookingChange `json:"items"`
 }
 
 // BookingPage One page of a list.
@@ -136,15 +165,6 @@ type BookingPage struct {
 
 	// NextCursor Pass as `cursor` to get the next page. Absent on the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
-}
-
-// BookingSource Where a booking came from.
-type BookingSource struct {
-	// Platform The booking platform: lowercase letters and digits only, such as `getyourguide`.
-	Platform string `json:"platform"`
-
-	// Reference The platform's booking reference.
-	Reference string `json:"reference"`
 }
 
 // BookingStatus defines model for BookingStatus.
@@ -171,28 +191,28 @@ type Customer struct {
 	Phone *string `json:"phone,omitempty"`
 }
 
-// CustomerMergePatchUpdateOrCreate The person who booked.
-type CustomerMergePatchUpdateOrCreate struct {
-	Email nullable.Nullable[string] `json:"email,omitempty"`
-	Name  nullable.Nullable[string] `json:"name,omitempty"`
-	Phone nullable.Nullable[string] `json:"phone,omitempty"`
-}
-
-// Email A booking email the tenant forwarded. TourGarden reads it and creates, changes or cancels the
-// booking it describes. A booking is rebuilt from all of its emails in the order they were received.
-// Other emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open
-// them with `downloadRawEmail`.
+// Email A booking email the tenant forwarded. TourGarden reads each email once, oldest first, and
+// creates, changes or cancels the bookings it describes. A failed email is not read again and
+// changes nothing, so the booking it was about may be out of date: check failed emails. Other
+// emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open them
+// with `downloadRawEmail`.
 type Email struct {
 	// EnvelopeFrom The envelope sender (SMTP `MAIL FROM`).
 	EnvelopeFrom string `json:"envelopeFrom"`
+
+	// FailureReason Why the email could not be used. Present exactly when `status` is `failed`.
+	FailureReason *string `json:"failureReason,omitempty"`
 
 	// From The `From` header. Empty if missing.
 	From string `json:"from"`
 
 	// Id A UUID (version 7, so IDs sort by creation time).
-	Id         Uuid        `json:"id"`
-	ReceivedAt time.Time   `json:"receivedAt"`
-	Status     EmailStatus `json:"status"`
+	Id Uuid `json:"id"`
+
+	// ProcessedAt When the email was read. Absent while `pending`.
+	ProcessedAt *time.Time  `json:"processedAt,omitempty"`
+	ReceivedAt  time.Time   `json:"receivedAt"`
+	Status      EmailStatus `json:"status"`
 
 	// Subject The `Subject` header. Empty if missing.
 	Subject string `json:"subject"`
@@ -209,27 +229,21 @@ type EmailPage struct {
 // EmailStatus defines model for EmailStatus.
 type EmailStatus string
 
+// FieldChange One booking field an email changed. `field` is the field's path in `Booking`, such as
+// `activityTime`, `tickets.adults` or `customer.name`. `from` is absent if the field was not set
+// before, `to` if it is not set after.
+type FieldChange struct {
+	Field string      `json:"field"`
+	From  interface{} `json:"from,omitempty"`
+	To    interface{} `json:"to,omitempty"`
+}
+
 // InboundEmailOutcome defines model for InboundEmailOutcome.
 type InboundEmailOutcome string
 
 // InboundEmailResult What happened to a received email.
 type InboundEmailResult struct {
 	Result InboundEmailOutcome `json:"result"`
-}
-
-// NewBooking A booking made through this API.
-type NewBooking struct {
-	ActivityTime time.Time `json:"activityTime"`
-
-	// Customer The person who booked.
-	Customer      *Customer `json:"customer,omitempty"`
-	PickupAddress *string   `json:"pickupAddress,omitempty"`
-
-	// Tickets Ticket counts for a new booking. A missing category is 0. At least one ticket is required.
-	Tickets TicketsInput `json:"tickets"`
-
-	// TourId A UUID (version 7, so IDs sort by creation time).
-	TourId Uuid `json:"tourId"`
 }
 
 // NewTenant A new tenant and its key.
@@ -306,22 +320,6 @@ type Tickets struct {
 	Seniors  int32 `json:"seniors"`
 }
 
-// TicketsInput Ticket counts for a new booking. A missing category is 0. At least one ticket is required.
-type TicketsInput struct {
-	Adults   *int32 `json:"adults,omitempty"`
-	Children *int32 `json:"children,omitempty"`
-	Infants  *int32 `json:"infants,omitempty"`
-	Seniors  *int32 `json:"seniors,omitempty"`
-}
-
-// TicketsMergePatchUpdate Ticket counts by category. Other categories in booking emails count as adults.
-type TicketsMergePatchUpdate struct {
-	Adults   *int32 `json:"adults,omitempty"`
-	Children *int32 `json:"children,omitempty"`
-	Infants  *int32 `json:"infants,omitempty"`
-	Seniors  *int32 `json:"seniors,omitempty"`
-}
-
 // Tour A tour the tenant sells. Booking emails are matched to tours by name.
 type Tour struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -373,6 +371,10 @@ type ListBookingsParams struct {
 
 	// Reference Only bookings with this platform reference.
 	Reference *string `form:"reference,omitempty" json:"reference,omitempty"`
+
+	// UpdatedSince Only bookings created or changed at or after this time. To sync, pass the time your previous
+	// sync started, minus a minute, and expect to see some bookings again.
+	UpdatedSince *time.Time `form:"updatedSince,omitempty" json:"updatedSince,omitempty"`
 }
 
 // ListEmailsParams defines parameters for ListEmails.
@@ -382,6 +384,9 @@ type ListEmailsParams struct {
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *PageParametersCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Status Only emails with this status, such as `failed`.
+	Status *EmailStatus `form:"status,omitempty" json:"status,omitempty"`
 }
 
 // ReceiveInboundEmailParams defines parameters for ReceiveInboundEmail.
@@ -392,12 +397,6 @@ type ReceiveInboundEmailParams struct {
 	// XEnvelopeFrom The envelope sender (SMTP `MAIL FROM`). Stored with the email.
 	XEnvelopeFrom string `json:"X-Envelope-From"`
 }
-
-// CreateBookingJSONRequestBody defines body for CreateBooking for application/json ContentType.
-type CreateBookingJSONRequestBody = NewBooking
-
-// UpdateBookingApplicationMergePatchPlusJSONRequestBody defines body for UpdateBooking for application/merge-patch+json ContentType.
-type UpdateBookingApplicationMergePatchPlusJSONRequestBody = BookingMergePatchUpdate
 
 // CreateTenantJSONRequestBody defines body for CreateTenant for application/json ContentType.
 type CreateTenantJSONRequestBody = CreateTenant
@@ -416,18 +415,12 @@ type ServerInterface interface {
 	// ListBookings List bookings
 	// (GET /v1/bookings)
 	ListBookings(w http.ResponseWriter, r *http.Request, params ListBookingsParams)
-	// CreateBooking Create a booking
-	// (POST /v1/bookings)
-	CreateBooking(w http.ResponseWriter, r *http.Request)
-	// DeleteBooking Delete a booking
-	// (DELETE /v1/bookings/{bookingId})
-	DeleteBooking(w http.ResponseWriter, r *http.Request, bookingId Uuid)
 	// GetBooking Get a booking
 	// (GET /v1/bookings/{bookingId})
 	GetBooking(w http.ResponseWriter, r *http.Request, bookingId Uuid)
-	// UpdateBooking Change a booking
-	// (PATCH /v1/bookings/{bookingId})
-	UpdateBooking(w http.ResponseWriter, r *http.Request, bookingId Uuid)
+	// ListBookingChanges List a booking's changes
+	// (GET /v1/bookings/{bookingId}/changes)
+	ListBookingChanges(w http.ResponseWriter, r *http.Request, bookingId Uuid)
 	// ListEmails List emails
 	// (GET /v1/emails)
 	ListEmails(w http.ResponseWriter, r *http.Request, params ListEmailsParams)
@@ -437,9 +430,6 @@ type ServerInterface interface {
 	// DownloadRawEmail Download the raw email
 	// (GET /v1/emails/{emailId}/raw)
 	DownloadRawEmail(w http.ResponseWriter, r *http.Request, emailId Uuid)
-	// RetryEmail Read an email again
-	// (POST /v1/emails/{emailId}/retry)
-	RetryEmail(w http.ResponseWriter, r *http.Request, emailId Uuid)
 	// ReceiveInboundEmail Hand over a received email
 	// (POST /v1/inbound-emails)
 	ReceiveInboundEmail(w http.ResponseWriter, r *http.Request, params ReceiveInboundEmailParams)
@@ -488,27 +478,15 @@ func (_ Unimplemented) ListBookings(w http.ResponseWriter, r *http.Request, para
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateBooking Create a booking
-// (POST /v1/bookings)
-func (_ Unimplemented) CreateBooking(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// DeleteBooking Delete a booking
-// (DELETE /v1/bookings/{bookingId})
-func (_ Unimplemented) DeleteBooking(w http.ResponseWriter, r *http.Request, bookingId Uuid) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // GetBooking Get a booking
 // (GET /v1/bookings/{bookingId})
 func (_ Unimplemented) GetBooking(w http.ResponseWriter, r *http.Request, bookingId Uuid) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateBooking Change a booking
-// (PATCH /v1/bookings/{bookingId})
-func (_ Unimplemented) UpdateBooking(w http.ResponseWriter, r *http.Request, bookingId Uuid) {
+// ListBookingChanges List a booking's changes
+// (GET /v1/bookings/{bookingId}/changes)
+func (_ Unimplemented) ListBookingChanges(w http.ResponseWriter, r *http.Request, bookingId Uuid) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -527,12 +505,6 @@ func (_ Unimplemented) GetEmail(w http.ResponseWriter, r *http.Request, emailId 
 // DownloadRawEmail Download the raw email
 // (GET /v1/emails/{emailId}/raw)
 func (_ Unimplemented) DownloadRawEmail(w http.ResponseWriter, r *http.Request, emailId Uuid) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RetryEmail Read an email again
-// (POST /v1/emails/{emailId}/retry)
-func (_ Unimplemented) RetryEmail(w http.ResponseWriter, r *http.Request, emailId Uuid) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -717,48 +689,21 @@ func (siw *ServerInterfaceWrapper) ListBookings(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListBookings(w, r, params)
-	}))
+	// ------------- Optional query parameter "updatedSince" -------------
 
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateBooking operation middleware
-func (siw *ServerInterfaceWrapper) CreateBooking(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateBooking(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteBooking operation middleware
-func (siw *ServerInterfaceWrapper) DeleteBooking(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "bookingId" -------------
-	var bookingId Uuid
-
-	err = runtime.BindStyledParameterWithOptions("simple", "bookingId", chi.URLParam(r, "bookingId"), &bookingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "updatedSince", r.URL.Query(), &params.UpdatedSince, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bookingId", Err: err})
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "updatedSince"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "updatedSince", Err: err})
+		}
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteBooking(w, r, bookingId)
+		siw.Handler.ListBookings(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -794,8 +739,8 @@ func (siw *ServerInterfaceWrapper) GetBooking(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// UpdateBooking operation middleware
-func (siw *ServerInterfaceWrapper) UpdateBooking(w http.ResponseWriter, r *http.Request) {
+// ListBookingChanges operation middleware
+func (siw *ServerInterfaceWrapper) ListBookingChanges(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -810,7 +755,7 @@ func (siw *ServerInterfaceWrapper) UpdateBooking(w http.ResponseWriter, r *http.
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateBooking(w, r, bookingId)
+		siw.Handler.ListBookingChanges(w, r, bookingId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -851,6 +796,19 @@ func (siw *ServerInterfaceWrapper) ListEmails(w http.ResponseWriter, r *http.Req
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
 		}
 		return
 	}
@@ -909,32 +867,6 @@ func (siw *ServerInterfaceWrapper) DownloadRawEmail(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DownloadRawEmail(w, r, emailId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RetryEmail operation middleware
-func (siw *ServerInterfaceWrapper) RetryEmail(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "emailId" -------------
-	var emailId Uuid
-
-	err = runtime.BindStyledParameterWithOptions("simple", "emailId", chi.URLParam(r, "emailId"), &emailId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "emailId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RetryEmail(w, r, emailId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1355,16 +1287,10 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/bookings", wrapper.ListBookings)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/bookings", wrapper.CreateBooking)
-	})
-	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/v1/bookings/{bookingId}", wrapper.DeleteBooking)
-	})
-	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/bookings/{bookingId}", wrapper.GetBooking)
 	})
 	r.Group(func(r chi.Router) {
-		r.Patch(options.BaseURL+"/v1/bookings/{bookingId}", wrapper.UpdateBooking)
+		r.Get(options.BaseURL+"/v1/bookings/{bookingId}/changes", wrapper.ListBookingChanges)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/emails", wrapper.ListEmails)
@@ -1374,9 +1300,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/emails/{emailId}/raw", wrapper.DownloadRawEmail)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/emails/{emailId}/retry", wrapper.RetryEmail)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/inbound-emails", wrapper.ReceiveInboundEmail)
@@ -1468,114 +1391,6 @@ func (response ListBookings401ApplicationProblemPlusJSONResponse) VisitListBooki
 	return err
 }
 
-type CreateBookingRequestObject struct {
-	Body *CreateBookingJSONRequestBody
-}
-
-type CreateBookingResponseObject interface {
-	VisitCreateBookingResponse(w http.ResponseWriter) error
-}
-
-type CreateBooking201JSONResponse Booking
-
-func (response CreateBooking201JSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateBooking400ApplicationProblemPlusJSONResponse Problem
-
-func (response CreateBooking400ApplicationProblemPlusJSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateBooking401ApplicationProblemPlusJSONResponse Problem
-
-func (response CreateBooking401ApplicationProblemPlusJSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteBookingRequestObject struct {
-	BookingId Uuid `json:"bookingId"`
-}
-
-type DeleteBookingResponseObject interface {
-	VisitDeleteBookingResponse(w http.ResponseWriter) error
-}
-
-type DeleteBooking204Response struct {
-}
-
-func (response DeleteBooking204Response) VisitDeleteBookingResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteBooking401ApplicationProblemPlusJSONResponse Problem
-
-func (response DeleteBooking401ApplicationProblemPlusJSONResponse) VisitDeleteBookingResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteBooking404ApplicationProblemPlusJSONResponse Problem
-
-func (response DeleteBooking404ApplicationProblemPlusJSONResponse) VisitDeleteBookingResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteBooking409ApplicationProblemPlusJSONResponse Problem
-
-func (response DeleteBooking409ApplicationProblemPlusJSONResponse) VisitDeleteBookingResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetBookingRequestObject struct {
 	BookingId Uuid `json:"bookingId"`
 }
@@ -1626,18 +1441,17 @@ func (response GetBooking404ApplicationProblemPlusJSONResponse) VisitGetBookingR
 	return err
 }
 
-type UpdateBookingRequestObject struct {
+type ListBookingChangesRequestObject struct {
 	BookingId Uuid `json:"bookingId"`
-	Body      *UpdateBookingApplicationMergePatchPlusJSONRequestBody
 }
 
-type UpdateBookingResponseObject interface {
-	VisitUpdateBookingResponse(w http.ResponseWriter) error
+type ListBookingChangesResponseObject interface {
+	VisitListBookingChangesResponse(w http.ResponseWriter) error
 }
 
-type UpdateBooking200JSONResponse Booking
+type ListBookingChanges200JSONResponse BookingChangeList
 
-func (response UpdateBooking200JSONResponse) VisitUpdateBookingResponse(w http.ResponseWriter) error {
+func (response ListBookingChanges200JSONResponse) VisitListBookingChangesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1649,23 +1463,9 @@ func (response UpdateBooking200JSONResponse) VisitUpdateBookingResponse(w http.R
 	return err
 }
 
-type UpdateBooking400ApplicationProblemPlusJSONResponse Problem
+type ListBookingChanges401ApplicationProblemPlusJSONResponse Problem
 
-func (response UpdateBooking400ApplicationProblemPlusJSONResponse) VisitUpdateBookingResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateBooking401ApplicationProblemPlusJSONResponse Problem
-
-func (response UpdateBooking401ApplicationProblemPlusJSONResponse) VisitUpdateBookingResponse(w http.ResponseWriter) error {
+func (response ListBookingChanges401ApplicationProblemPlusJSONResponse) VisitListBookingChangesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1677,9 +1477,9 @@ func (response UpdateBooking401ApplicationProblemPlusJSONResponse) VisitUpdateBo
 	return err
 }
 
-type UpdateBooking404ApplicationProblemPlusJSONResponse Problem
+type ListBookingChanges404ApplicationProblemPlusJSONResponse Problem
 
-func (response UpdateBooking404ApplicationProblemPlusJSONResponse) VisitUpdateBookingResponse(w http.ResponseWriter) error {
+func (response ListBookingChanges404ApplicationProblemPlusJSONResponse) VisitListBookingChangesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1687,20 +1487,6 @@ func (response UpdateBooking404ApplicationProblemPlusJSONResponse) VisitUpdateBo
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateBooking409ApplicationProblemPlusJSONResponse Problem
-
-func (response UpdateBooking409ApplicationProblemPlusJSONResponse) VisitUpdateBookingResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1857,70 +1643,6 @@ func (response DownloadRawEmail404ApplicationProblemPlusJSONResponse) VisitDownl
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RetryEmailRequestObject struct {
-	EmailId Uuid `json:"emailId"`
-}
-
-type RetryEmailResponseObject interface {
-	VisitRetryEmailResponse(w http.ResponseWriter) error
-}
-
-type RetryEmail200JSONResponse Email
-
-func (response RetryEmail200JSONResponse) VisitRetryEmailResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RetryEmail401ApplicationProblemPlusJSONResponse Problem
-
-func (response RetryEmail401ApplicationProblemPlusJSONResponse) VisitRetryEmailResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RetryEmail404ApplicationProblemPlusJSONResponse Problem
-
-func (response RetryEmail404ApplicationProblemPlusJSONResponse) VisitRetryEmailResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RetryEmail409ApplicationProblemPlusJSONResponse Problem
-
-func (response RetryEmail409ApplicationProblemPlusJSONResponse) VisitRetryEmailResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2580,18 +2302,12 @@ type StrictServerInterface interface {
 	// ListBookings List bookings
 	// (GET /v1/bookings)
 	ListBookings(ctx context.Context, request ListBookingsRequestObject) (ListBookingsResponseObject, error)
-	// CreateBooking Create a booking
-	// (POST /v1/bookings)
-	CreateBooking(ctx context.Context, request CreateBookingRequestObject) (CreateBookingResponseObject, error)
-	// DeleteBooking Delete a booking
-	// (DELETE /v1/bookings/{bookingId})
-	DeleteBooking(ctx context.Context, request DeleteBookingRequestObject) (DeleteBookingResponseObject, error)
 	// GetBooking Get a booking
 	// (GET /v1/bookings/{bookingId})
 	GetBooking(ctx context.Context, request GetBookingRequestObject) (GetBookingResponseObject, error)
-	// UpdateBooking Change a booking
-	// (PATCH /v1/bookings/{bookingId})
-	UpdateBooking(ctx context.Context, request UpdateBookingRequestObject) (UpdateBookingResponseObject, error)
+	// ListBookingChanges List a booking's changes
+	// (GET /v1/bookings/{bookingId}/changes)
+	ListBookingChanges(ctx context.Context, request ListBookingChangesRequestObject) (ListBookingChangesResponseObject, error)
 	// ListEmails List emails
 	// (GET /v1/emails)
 	ListEmails(ctx context.Context, request ListEmailsRequestObject) (ListEmailsResponseObject, error)
@@ -2601,9 +2317,6 @@ type StrictServerInterface interface {
 	// DownloadRawEmail Download the raw email
 	// (GET /v1/emails/{emailId}/raw)
 	DownloadRawEmail(ctx context.Context, request DownloadRawEmailRequestObject) (DownloadRawEmailResponseObject, error)
-	// RetryEmail Read an email again
-	// (POST /v1/emails/{emailId}/retry)
-	RetryEmail(ctx context.Context, request RetryEmailRequestObject) (RetryEmailResponseObject, error)
 	// ReceiveInboundEmail Hand over a received email
 	// (POST /v1/inbound-emails)
 	ReceiveInboundEmail(ctx context.Context, request ReceiveInboundEmailRequestObject) (ReceiveInboundEmailResponseObject, error)
@@ -2707,63 +2420,6 @@ func (sh *strictHandler) ListBookings(w http.ResponseWriter, r *http.Request, pa
 	}
 }
 
-// CreateBooking operation middleware
-func (sh *strictHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
-	var request CreateBookingRequestObject
-
-	var body CreateBookingJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateBooking(ctx, request.(CreateBookingRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateBooking")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateBookingResponseObject); ok {
-		if err := validResponse.VisitCreateBookingResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteBooking operation middleware
-func (sh *strictHandler) DeleteBooking(w http.ResponseWriter, r *http.Request, bookingId Uuid) {
-	var request DeleteBookingRequestObject
-
-	request.BookingId = bookingId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteBooking(ctx, request.(DeleteBookingRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteBooking")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteBookingResponseObject); ok {
-		if err := validResponse.VisitDeleteBookingResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // GetBooking operation middleware
 func (sh *strictHandler) GetBooking(w http.ResponseWriter, r *http.Request, bookingId Uuid) {
 	var request GetBookingRequestObject
@@ -2790,32 +2446,25 @@ func (sh *strictHandler) GetBooking(w http.ResponseWriter, r *http.Request, book
 	}
 }
 
-// UpdateBooking operation middleware
-func (sh *strictHandler) UpdateBooking(w http.ResponseWriter, r *http.Request, bookingId Uuid) {
-	var request UpdateBookingRequestObject
+// ListBookingChanges operation middleware
+func (sh *strictHandler) ListBookingChanges(w http.ResponseWriter, r *http.Request, bookingId Uuid) {
+	var request ListBookingChangesRequestObject
 
 	request.BookingId = bookingId
 
-	var body UpdateBookingApplicationMergePatchPlusJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateBooking(ctx, request.(UpdateBookingRequestObject))
+		return sh.ssi.ListBookingChanges(ctx, request.(ListBookingChangesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateBooking")
+		handler = middleware(handler, "ListBookingChanges")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateBookingResponseObject); ok {
-		if err := validResponse.VisitUpdateBookingResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListBookingChangesResponseObject); ok {
+		if err := validResponse.VisitListBookingChangesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2894,32 +2543,6 @@ func (sh *strictHandler) DownloadRawEmail(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DownloadRawEmailResponseObject); ok {
 		if err := validResponse.VisitDownloadRawEmailResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RetryEmail operation middleware
-func (sh *strictHandler) RetryEmail(w http.ResponseWriter, r *http.Request, emailId Uuid) {
-	var request RetryEmailRequestObject
-
-	request.EmailId = emailId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RetryEmail(ctx, request.(RetryEmailRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RetryEmail")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RetryEmailResponseObject); ok {
-		if err := validResponse.VisitRetryEmailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3264,79 +2887,80 @@ func (sh *strictHandler) UpdateTour(w http.ResponseWriter, r *http.Request, tour
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"O82amqb/ac3/DQA=",
+	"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",
+	"1rKbK9PdnpoOVh9W/zsA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

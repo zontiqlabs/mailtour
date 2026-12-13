@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -68,6 +69,8 @@ func toTour(t db.Tour) Tour {
 func toBooking(b db.Booking) Booking {
 	out := Booking{
 		Id:           b.ID,
+		Platform:     b.Platform,
+		Reference:    b.Reference,
 		TourId:       b.TourID,
 		Status:       BookingStatus(b.Status),
 		ActivityTime: b.ActivityTime,
@@ -79,25 +82,41 @@ func toBooking(b db.Booking) Booking {
 		},
 		PickupAddress: b.PickupAddress,
 		CreatedAt:     b.CreatedAt,
+		UpdatedAt:     b.UpdatedAt,
 	}
 	if b.CustomerName != nil || b.CustomerPhone != nil || b.CustomerEmail != nil {
 		out.Customer = &Customer{Name: b.CustomerName, Phone: b.CustomerPhone, Email: b.CustomerEmail}
-	}
-	if b.SourcePlatform != nil && b.SourceReference != nil {
-		out.Source = &BookingSource{Platform: *b.SourcePlatform, Reference: *b.SourceReference}
 	}
 	return out
 }
 
 func toEmail(e db.Email) Email {
 	return Email{
-		Id:           e.ID,
-		ReceivedAt:   e.ReceivedAt,
-		EnvelopeFrom: e.EnvelopeFrom,
-		From:         e.FromHeader,
-		Subject:      e.Subject,
-		Status:       EmailStatus(e.Status),
+		Id:            e.ID,
+		ReceivedAt:    e.ReceivedAt,
+		EnvelopeFrom:  e.EnvelopeFrom,
+		From:          e.FromHeader,
+		Subject:       e.Subject,
+		Status:        EmailStatus(e.Status),
+		FailureReason: e.FailureReason,
+		ProcessedAt:   e.ProcessedAt,
 	}
+}
+
+func toBookingChange(c db.BookingChange) (BookingChange, error) {
+	out := BookingChange{
+		EmailId:   c.EmailID,
+		Action:    BookingAction(c.Action),
+		Summary:   c.Summary,
+		CreatedAt: c.CreatedAt,
+	}
+	if err := json.Unmarshal(c.Fields, &out.Fields); err != nil {
+		return BookingChange{}, fmt.Errorf("booking change %s: fields: %w", c.ID, err)
+	}
+	if out.Fields == nil {
+		out.Fields = []FieldChange{}
+	}
+	return out, nil
 }
 
 func mapSlice[T, U any](in []T, f func(T) U) []U {

@@ -21,14 +21,6 @@ model Tickets {
   @minValue(0) seniors: int32;
 }
 
-/** Ticket counts for a new booking. A missing category is 0. At least one ticket is required. */
-model TicketsInput {
-  @minValue(0) adults?: int32 = 0;
-  @minValue(0) children?: int32 = 0;
-  @minValue(0) infants?: int32 = 0;
-  @minValue(0) seniors?: int32 = 0;
-}
-
 /** The person who booked. */
 model Customer {
   name?: string;
@@ -36,27 +28,20 @@ model Customer {
   email?: string;
 }
 
-/** Where a booking came from. */
-model BookingSource {
+/**
+ * A booking of a tour. Bookings are made and changed only by booking emails; this API reads them.
+ * A cancellation sets `status` to `canceled`. Bookings are never deleted.
+ */
+model Booking {
+  id: uuid;
+
   /** The booking platform: lowercase letters and digits only, such as `getyourguide`. */
   platform: string;
 
   /** The platform's booking reference. */
   reference: string;
-}
-
-/**
- * A booking of a tour. Bookings made from emails carry a `source` and can only be changed by
- * further emails. Bookings without a `source` were made through this API and can be changed here.
- */
-model Booking {
-  @visibility(Lifecycle.Read)
-  id: uuid;
 
   tourId: uuid;
-
-  /** A canceled booking can be made active again. */
-  @visibility(Lifecycle.Read, Lifecycle.Update)
   status: BookingStatus;
 
   /** When the tour starts. A booking date without a time is 00:00 in the tenant's time zone. */
@@ -67,22 +52,43 @@ model Booking {
 
   customer?: Customer;
   pickupAddress?: string;
-
-  /** Absent for bookings made through this API. */
-  @visibility(Lifecycle.Read)
-  source?: BookingSource;
-
-  @visibility(Lifecycle.Read)
   createdAt: utcDateTime;
+
+  /** When an email last changed the booking. Equal to `createdAt` until then. */
+  updatedAt: utcDateTime;
 }
 
-/** A booking made through this API. */
-model NewBooking {
-  tourId: uuid;
-  activityTime: utcDateTime;
-  tickets: TicketsInput;
-  customer?: Customer;
-  pickupAddress?: string;
+enum BookingAction {
+  create,
+  update,
+  cancel,
+}
+
+/**
+ * One booking field an email changed. `field` is the field's path in `Booking`, such as
+ * `activityTime`, `tickets.adults` or `customer.name`. `from` is absent if the field was not set
+ * before, `to` if it is not set after.
+ */
+model FieldChange {
+  field: string;
+  from?: unknown;
+  to?: unknown;
+}
+
+/** What one email did to a booking. */
+model BookingChange {
+  /** The email that made the change. */
+  emailId: uuid;
+
+  action: BookingAction;
+
+  /** A short description of the email, written by the model that read it. */
+  summary: string;
+
+  /** The fields that changed. A `create` lists every field it set. */
+  fields: FieldChange[];
+
+  createdAt: utcDateTime;
 }
 
 @route("/v1/bookings")
@@ -109,35 +115,23 @@ interface Bookings {
 
     /** Only bookings with this platform reference. */
     @query reference?: string,
-  ): Page<Booking> | BadRequest | Unauthorized;
 
-  /** 400 if the tour does not exist. */
-  @summary("Create a booking")
-  @post
-  @operationId("createBooking")
-  create(@body booking: NewBooking): Created<Booking> | BadRequest | Unauthorized;
+    /**
+     * Only bookings created or changed at or after this time. To sync, pass the time your previous
+     * sync started, minus a minute, and expect to see some bookings again.
+     */
+    @query updatedSince?: utcDateTime,
+  ): Page<Booking> | BadRequest | Unauthorized;
 
   @summary("Get a booking")
   @get
   @operationId("getBooking")
   get(@path bookingId: uuid): Booking | Unauthorized | NotFound;
 
-  /**
-   * Cancel by setting `status` to `canceled`. `null` clears an optional field. 409 for bookings made
-   * from emails.
-   */
-  @summary("Change a booking")
-  @patch
-  @operationId("updateBooking")
-  update(@path bookingId: uuid, @body booking: MergePatchUpdate<Booking>): Booking
-    | BadRequest
-    | Unauthorized
-    | NotFound
-    | Conflict;
-
-  /** Removes the booking for good. 409 for bookings made from emails. */
-  @summary("Delete a booking")
-  @delete
-  @operationId("deleteBooking")
-  delete(@path bookingId: uuid): NoContent | Unauthorized | NotFound | Conflict;
+  /** Oldest first: how the emails made the booking what it is now. */
+  @summary("List a booking's changes")
+  @route("/{bookingId}/changes")
+  @get
+  @operationId("listBookingChanges")
+  listChanges(@path bookingId: uuid): List<BookingChange> | Unauthorized | NotFound;
 }

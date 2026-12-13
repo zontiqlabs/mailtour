@@ -1,6 +1,6 @@
 # TourGarden
 
-TourGarden is a place where tour bookings live. It stores tours and bookings for many tenants (organizations). Bookings are created by hand through the REST API, or from booking emails that platforms send and tenants forward to TourGarden. Other systems read and change bookings through the API; TourGarden sends nothing out on its own.
+TourGarden turns booking emails into bookings. Tenants (organizations) forward the booking emails that platforms such as GetYourGuide, Viator and Airbnb send them; TourGarden reads each email and creates, changes or cancels the booking it describes. Bookings come only from emails. Other systems read bookings, their history and failed emails through the REST API; TourGarden sends nothing out on its own.
 
 It runs as a Docker container next to PostgreSQL.
 

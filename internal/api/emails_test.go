@@ -80,10 +80,21 @@ func TestInboundEmails(t *testing.T) {
 		t.Errorf("raw email %q (%s)", r.body, r.header.Get("Content-Type"))
 	}
 	c.expect(404, c.do("GET", "/v1/emails/"+id+"/raw", otherKey, nil))
+	if email.FailureReason != nil || email.ProcessedAt != nil {
+		t.Errorf("pending email %+v", email)
+	}
 
-	// Pending emails cannot be retried.
-	c.expect(409, c.do("POST", "/v1/emails/"+id+"/retry", key, nil))
-	c.expect(404, c.do("POST", "/v1/emails/0190c3a0-0000-7000-8000-000000000000/retry", key, nil))
+	// Filter by status.
+	c.expect(200, c.do("GET", "/v1/emails?status=pending", key, nil)).json(t, &page)
+	if len(page.Items) != 2 {
+		t.Errorf("%d pending emails, want 2", len(page.Items))
+	}
+	c.expect(200, c.do("GET", "/v1/emails?status=failed", key, nil)).json(t, &page)
+	if len(page.Items) != 0 {
+		t.Errorf("%d failed emails, want 0", len(page.Items))
+	}
+	c.expect(400, c.do("GET", "/v1/emails?status=lost", key, nil))
+	c.expect(404, c.do("POST", "/v1/emails/"+id+"/retry", key, nil)) // no retry
 }
 
 func TestInboundEmailDisabledTenant(t *testing.T) {
@@ -94,18 +105,17 @@ func TestInboundEmailDisabledTenant(t *testing.T) {
 		t.Fatalf("receive: %d %s", status, res.Result)
 	}
 
-	// Re-enable to read it back: stored as failed, and a failed email can be retried.
+	// Re-enable to read it back: stored as failed, with the reason.
 	c.expect(200, c.do("PATCH", "/v1/tenants/"+tenant.Id.String(), masterKey, map[string]any{"disabled": false}))
 	var rotated api.TenantApiKey
 	c.expect(200, c.do("POST", "/v1/tenants/"+tenant.Id.String()+"/rotate-key", masterKey, nil)).json(t, &rotated)
 	var page api.EmailPage
-	c.expect(200, c.do("GET", "/v1/emails", rotated.ApiKey, nil)).json(t, &page)
-	if len(page.Items) != 1 || page.Items[0].Status != api.Failed {
+	c.expect(200, c.do("GET", "/v1/emails?status=failed", rotated.ApiKey, nil)).json(t, &page)
+	if len(page.Items) != 1 {
 		t.Fatalf("emails %+v", page.Items)
 	}
-	var retried api.Email
-	c.expect(200, c.do("POST", "/v1/emails/"+page.Items[0].Id.String()+"/retry", rotated.ApiKey, nil)).json(t, &retried)
-	if retried.Status != api.Pending {
-		t.Errorf("status %s after retry", retried.Status)
+	if e := page.Items[0]; e.Status != api.Failed || e.FailureReason == nil ||
+		*e.FailureReason != "the tenant was disabled" || e.ProcessedAt == nil {
+		t.Errorf("email %+v", e)
 	}
 }

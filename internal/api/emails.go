@@ -17,7 +17,7 @@ func (s *Server) ListEmails(ctx context.Context, req ListEmailsRequestObject) (L
 		return nil, err
 	}
 	limit := pageLimit(req.Params.Limit)
-	params := db.ListEmailsParams{TenantID: tenantFrom(ctx).ID, RowLimit: limit + 1}
+	params := db.ListEmailsParams{TenantID: tenantFrom(ctx).ID, Status: (*string)(req.Params.Status), RowLimit: limit + 1}
 	if req.Params.Cursor != nil {
 		params.BeforeID = &cursor.ID
 	}
@@ -55,26 +55,6 @@ func (s *Server) DownloadRawEmail(ctx context.Context, req DownloadRawEmailReque
 		return nil, err
 	}
 	return DownloadRawEmail200Messagerfc822Response{Body: bytes.NewReader(data), ContentLength: int64(len(data))}, nil
-}
-
-func (s *Server) RetryEmail(ctx context.Context, req RetryEmailRequestObject) (RetryEmailResponseObject, error) {
-	tenantID := tenantFrom(ctx).ID
-	email, err := s.store.RetryEmail(ctx, db.RetryEmailParams{TenantID: tenantID, ID: req.EmailId})
-	if db.IsNotFound(err) {
-		// Either the email does not exist or it is already pending.
-		_, err := s.store.GetEmail(ctx, db.GetEmailParams{TenantID: tenantID, ID: req.EmailId})
-		if db.IsNotFound(err) {
-			return nil, notFound("email")
-		}
-		if err != nil {
-			return nil, err
-		}
-		return nil, conflict("The email is already pending.")
-	}
-	if err != nil {
-		return nil, err
-	}
-	return RetryEmail200JSONResponse(toEmail(email)), nil
 }
 
 func (s *Server) ReceiveInboundEmail(ctx context.Context, req ReceiveInboundEmailRequestObject) (ReceiveInboundEmailResponseObject, error) {

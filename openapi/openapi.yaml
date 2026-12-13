@@ -72,6 +72,16 @@ paths:
           schema:
             type: string
           explode: false
+        - name: updatedSince
+          in: query
+          required: false
+          description: |-
+            Only bookings created or changed at or after this time. To sync, pass the time your previous
+            sync started, minus a minute, and expect to see some bookings again.
+          schema:
+            type: string
+            format: date-time
+          explode: false
       responses:
         '200':
           description: The request has succeeded.
@@ -93,40 +103,6 @@ paths:
                 $ref: '#/components/schemas/Problem'
       tags:
         - bookings
-      security:
-        - TenantKey: []
-    post:
-      operationId: createBooking
-      summary: Create a booking
-      description: 400 if the tour does not exist.
-      parameters: []
-      responses:
-        '201':
-          description: A resource was created.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Booking'
-        '400':
-          description: The request is invalid.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '401':
-          description: The key is missing or not valid for this request.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-      tags:
-        - bookings
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NewBooking'
       security:
         - TenantKey: []
   /v1/bookings/{bookingId}:
@@ -162,12 +138,11 @@ paths:
         - bookings
       security:
         - TenantKey: []
-    patch:
-      operationId: updateBooking
-      summary: Change a booking
-      description: |-
-        Cancel by setting `status` to `canceled`. `null` clears an optional field. 409 for bookings made
-        from emails.
+  /v1/bookings/{bookingId}/changes:
+    get:
+      operationId: listBookingChanges
+      summary: List a booking's changes
+      description: 'Oldest first: how the emails made the booking what it is now.'
       parameters:
         - name: bookingId
           in: path
@@ -180,13 +155,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Booking'
-        '400':
-          description: The request is invalid.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
+                $ref: '#/components/schemas/BookingChangeList'
         '401':
           description: The key is missing or not valid for this request.
           content:
@@ -195,53 +164,6 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '404':
           description: The resource does not exist.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '409':
-          description: The request conflicts with the current state of the resource.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-      tags:
-        - bookings
-      requestBody:
-        required: true
-        content:
-          application/merge-patch+json:
-            schema:
-              $ref: '#/components/schemas/BookingMergePatchUpdate'
-      security:
-        - TenantKey: []
-    delete:
-      operationId: deleteBooking
-      summary: Delete a booking
-      description: Removes the booking for good. 409 for bookings made from emails.
-      parameters:
-        - name: bookingId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/uuid'
-      responses:
-        '204':
-          description: A successful request without a response body.
-        '401':
-          description: The key is missing or not valid for this request.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '404':
-          description: The resource does not exist.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '409':
-          description: The request conflicts with the current state of the resource.
           content:
             application/problem+json:
               schema:
@@ -258,6 +180,13 @@ paths:
       parameters:
         - $ref: '#/components/parameters/PageParameters.limit'
         - $ref: '#/components/parameters/PageParameters.cursor'
+        - name: status
+          in: query
+          required: false
+          description: Only emails with this status, such as `failed`.
+          schema:
+            $ref: '#/components/schemas/EmailStatus'
+          explode: false
       responses:
         '200':
           description: The request has succeeded.
@@ -339,48 +268,6 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '404':
           description: The resource does not exist.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-      tags:
-        - emails
-      security:
-        - TenantKey: []
-  /v1/emails/{emailId}/retry:
-    post:
-      operationId: retryEmail
-      summary: Read an email again
-      description: |-
-        Sets a processed or failed email back to `pending` so it is read again. 409 if it is already
-        pending.
-      parameters:
-        - name: emailId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/uuid'
-      responses:
-        '200':
-          description: The request has succeeded.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Email'
-        '401':
-          description: The key is missing or not valid for this request.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '404':
-          description: The resource does not exist.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '409':
-          description: The request conflicts with the current state of the resource.
           content:
             application/problem+json:
               schema:
@@ -848,20 +735,27 @@ components:
       type: object
       required:
         - id
+        - platform
+        - reference
         - tourId
         - status
         - activityTime
         - tickets
         - createdAt
+        - updatedAt
       properties:
         id:
           $ref: '#/components/schemas/uuid'
-          readOnly: true
+        platform:
+          type: string
+          description: 'The booking platform: lowercase letters and digits only, such as `getyourguide`.'
+        reference:
+          type: string
+          description: The platform's booking reference.
         tourId:
           $ref: '#/components/schemas/uuid'
         status:
           $ref: '#/components/schemas/BookingStatus'
-          description: A canceled booking can be made active again.
         activityTime:
           type: string
           format: date-time
@@ -873,43 +767,58 @@ components:
           $ref: '#/components/schemas/Customer'
         pickupAddress:
           type: string
-        source:
-          $ref: '#/components/schemas/BookingSource'
-          description: Absent for bookings made through this API.
-          readOnly: true
         createdAt:
           type: string
           format: date-time
-          readOnly: true
-      description: |-
-        A booking of a tour. Bookings made from emails carry a `source` and can only be changed by
-        further emails. Bookings without a `source` were made through this API and can be changed here.
-    BookingMergePatchUpdate:
-      type: object
-      properties:
-        tourId:
-          $ref: '#/components/schemas/uuid'
-        status:
-          $ref: '#/components/schemas/BookingStatus'
-          description: A canceled booking can be made active again.
-        activityTime:
+        updatedAt:
           type: string
           format: date-time
-          description: When the tour starts. A booking date without a time is 00:00 in the tenant's time zone.
-        tickets:
-          $ref: '#/components/schemas/TicketsMergePatchUpdate'
-          description: At least one ticket.
-        customer:
-          anyOf:
-            - $ref: '#/components/schemas/CustomerMergePatchUpdateOrCreate'
-            - type: 'null'
-        pickupAddress:
-          anyOf:
-            - type: string
-            - type: 'null'
+          description: When an email last changed the booking. Equal to `createdAt` until then.
       description: |-
-        A booking of a tour. Bookings made from emails carry a `source` and can only be changed by
-        further emails. Bookings without a `source` were made through this API and can be changed here.
+        A booking of a tour. Bookings are made and changed only by booking emails; this API reads them.
+        A cancellation sets `status` to `canceled`. Bookings are never deleted.
+    BookingAction:
+      type: string
+      enum:
+        - create
+        - update
+        - cancel
+    BookingChange:
+      type: object
+      required:
+        - emailId
+        - action
+        - summary
+        - fields
+        - createdAt
+      properties:
+        emailId:
+          $ref: '#/components/schemas/uuid'
+          description: The email that made the change.
+        action:
+          $ref: '#/components/schemas/BookingAction'
+        summary:
+          type: string
+          description: A short description of the email, written by the model that read it.
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldChange'
+          description: The fields that changed. A `create` lists every field it set.
+        createdAt:
+          type: string
+          format: date-time
+      description: What one email did to a booking.
+    BookingChangeList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingChange'
+      description: 'A list that has no pages: every item is returned at once.'
     BookingPage:
       type: object
       required:
@@ -923,19 +832,6 @@ components:
           type: string
           description: Pass as `cursor` to get the next page. Absent on the last page.
       description: One page of a list.
-    BookingSource:
-      type: object
-      required:
-        - platform
-        - reference
-      properties:
-        platform:
-          type: string
-          description: 'The booking platform: lowercase letters and digits only, such as `getyourguide`.'
-        reference:
-          type: string
-          description: The platform's booking reference.
-      description: Where a booking came from.
     BookingStatus:
       type: string
       enum:
@@ -974,22 +870,6 @@ components:
         email:
           type: string
       description: The person who booked.
-    CustomerMergePatchUpdateOrCreate:
-      type: object
-      properties:
-        name:
-          anyOf:
-            - type: string
-            - type: 'null'
-        phone:
-          anyOf:
-            - type: string
-            - type: 'null'
-        email:
-          anyOf:
-            - type: string
-            - type: 'null'
-      description: The person who booked.
     Email:
       type: object
       required:
@@ -1016,11 +896,19 @@ components:
           description: The `Subject` header. Empty if missing.
         status:
           $ref: '#/components/schemas/EmailStatus'
+        failureReason:
+          type: string
+          description: Why the email could not be used. Present exactly when `status` is `failed`.
+        processedAt:
+          type: string
+          format: date-time
+          description: When the email was read. Absent while `pending`.
       description: |-
-        A booking email the tenant forwarded. TourGarden reads it and creates, changes or cancels the
-        booking it describes. A booking is rebuilt from all of its emails in the order they were received.
-        Other emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open
-        them with `downloadRawEmail`.
+        A booking email the tenant forwarded. TourGarden reads each email once, oldest first, and
+        creates, changes or cancels the bookings it describes. A failed email is not read again and
+        changes nothing, so the booking it was about may be out of date: check failed emails. Other
+        emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open them
+        with `downloadRawEmail`.
     EmailPage:
       type: object
       required:
@@ -1040,6 +928,19 @@ components:
         - pending
         - processed
         - failed
+    FieldChange:
+      type: object
+      required:
+        - field
+      properties:
+        field:
+          type: string
+        from: {}
+        to: {}
+      description: |-
+        One booking field an email changed. `field` is the field's path in `Booking`, such as
+        `activityTime`, `tickets.adults` or `customer.name`. `from` is absent if the field was not set
+        before, `to` if it is not set after.
     InboundEmailOutcome:
       type: string
       enum:
@@ -1054,25 +955,6 @@ components:
         result:
           $ref: '#/components/schemas/InboundEmailOutcome'
       description: What happened to a received email.
-    NewBooking:
-      type: object
-      required:
-        - tourId
-        - activityTime
-        - tickets
-      properties:
-        tourId:
-          $ref: '#/components/schemas/uuid'
-        activityTime:
-          type: string
-          format: date-time
-        tickets:
-          $ref: '#/components/schemas/TicketsInput'
-        customer:
-          $ref: '#/components/schemas/Customer'
-        pickupAddress:
-          type: string
-      description: A booking made through this API.
     NewTenant:
       type: object
       required:
@@ -1181,50 +1063,6 @@ components:
         - children
         - infants
         - seniors
-      properties:
-        adults:
-          type: integer
-          format: int32
-          minimum: 0
-        children:
-          type: integer
-          format: int32
-          minimum: 0
-        infants:
-          type: integer
-          format: int32
-          minimum: 0
-        seniors:
-          type: integer
-          format: int32
-          minimum: 0
-      description: Ticket counts by category. Other categories in booking emails count as adults.
-    TicketsInput:
-      type: object
-      properties:
-        adults:
-          type: integer
-          format: int32
-          minimum: 0
-          default: 0
-        children:
-          type: integer
-          format: int32
-          minimum: 0
-          default: 0
-        infants:
-          type: integer
-          format: int32
-          minimum: 0
-          default: 0
-        seniors:
-          type: integer
-          format: int32
-          minimum: 0
-          default: 0
-      description: Ticket counts for a new booking. A missing category is 0. At least one ticket is required.
-    TicketsMergePatchUpdate:
-      type: object
       properties:
         adults:
           type: integer

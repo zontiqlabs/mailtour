@@ -12,18 +12,22 @@ enum EmailStatus {
   /** Waiting to be read. */
   pending,
 
-  /** Read. Any booking it describes has been saved. */
+  /**
+   * Read, and every change it describes was applied. Emails that need no change, such as reviews,
+   * newsletters or booking requests, are also `processed`.
+   */
   processed,
 
-  /** Could not be used: not a booking email TourGarden understands, or the tenant was disabled. */
+  /** Could not be used, and no booking was changed. `failureReason` says why. */
   failed,
 }
 
 /**
- * A booking email the tenant forwarded. TourGarden reads it and creates, changes or cancels the
- * booking it describes. A booking is rebuilt from all of its emails in the order they were received.
- * Other emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open
- * them with `downloadRawEmail`.
+ * A booking email the tenant forwarded. TourGarden reads each email once, oldest first, and
+ * creates, changes or cancels the bookings it describes. A failed email is not read again and
+ * changes nothing, so the booking it was about may be out of date: check failed emails. Other
+ * emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open them
+ * with `downloadRawEmail`.
  */
 model Email {
   id: uuid;
@@ -39,6 +43,12 @@ model Email {
   subject: string;
 
   status: EmailStatus;
+
+  /** Why the email could not be used. Present exactly when `status` is `failed`. */
+  failureReason?: string;
+
+  /** When the email was read. Absent while `pending`. */
+  processedAt?: utcDateTime;
 }
 
 /** The email as received. */
@@ -55,7 +65,12 @@ interface Emails {
   @summary("List emails")
   @get
   @operationId("listEmails")
-  list(...PageParameters): Page<Email> | BadRequest | Unauthorized;
+  list(
+    ...PageParameters,
+
+    /** Only emails with this status, such as `failed`. */
+    @query status?: EmailStatus,
+  ): Page<Email> | BadRequest | Unauthorized;
 
   @summary("Get an email")
   @get
@@ -67,14 +82,4 @@ interface Emails {
   @get
   @operationId("downloadRawEmail")
   downloadRaw(@path emailId: uuid): RawEmail | Unauthorized | NotFound;
-
-  /**
-   * Sets a processed or failed email back to `pending` so it is read again. 409 if it is already
-   * pending.
-   */
-  @summary("Read an email again")
-  @route("/{emailId}/retry")
-  @post
-  @operationId("retryEmail")
-  retry(@path emailId: uuid): Email | Unauthorized | NotFound | Conflict;
 }

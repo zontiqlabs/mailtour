@@ -87,24 +87,26 @@ func (r *Receiver) Receive(ctx context.Context, envelopeTo, envelopeFrom string,
 		return 0, err
 	}
 	from, subject := headers(raw)
-	status := StatusPending
+	now := r.now().UTC()
+	params := db.InsertEmailParams{
+		ID:           id,
+		TenantID:     tenant.ID,
+		ReceivedAt:   now,
+		EnvelopeFrom: envelopeFrom,
+		FromHeader:   from,
+		Subject:      subject,
+		Status:       StatusPending,
+		Sha256:       sum[:],
+		Size:         int64(len(raw)),
+	}
 	if tenant.Disabled {
-		status = StatusFailed
+		reason := "the tenant was disabled"
+		params.Status, params.FailureReason, params.ProcessedAt = StatusFailed, &reason, &now
 	}
 
 	outcome := Stored
 	err = r.store.WithTx(ctx, func(q *db.Queries) error {
-		_, err := q.InsertEmail(ctx, db.InsertEmailParams{
-			ID:           id,
-			TenantID:     tenant.ID,
-			ReceivedAt:   r.now().UTC(),
-			EnvelopeFrom: envelopeFrom,
-			FromHeader:   from,
-			Subject:      subject,
-			Status:       status,
-			Sha256:       sum[:],
-			Size:         int64(len(raw)),
-		})
+		_, err := q.InsertEmail(ctx, params)
 		if db.IsNotFound(err) {
 			outcome = Duplicate
 			return nil

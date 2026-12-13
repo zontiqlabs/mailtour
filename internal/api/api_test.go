@@ -13,7 +13,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -165,4 +167,51 @@ func (c *client) newTour(key, name string) api.Tour {
 	var tour api.Tour
 	c.expect(201, c.do("POST", "/v1/tours", key, map[string]any{"name": name})).json(c.t, &tour)
 	return tour
+}
+
+// Bookings and their changes are made only by reading emails, so tests insert them directly.
+
+// insertBooking inserts an active booking for one adult.
+func insertBooking(t *testing.T, tenantID, tourID uuid.UUID, platform, reference string, at time.Time) db.Booking {
+	t.Helper()
+	b, err := db.New(pool).CreateBooking(context.Background(), db.CreateBookingParams{
+		ID:           uuid.Must(uuid.NewV7()),
+		TenantID:     tenantID,
+		TourID:       tourID,
+		Status:       string(api.Active),
+		ActivityTime: at,
+		Adults:       1,
+		Platform:     platform,
+		Reference:    reference,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// insertEmail inserts a processed email.
+func insertEmail(t *testing.T, tenantID uuid.UUID) db.Email {
+	t.Helper()
+	id := uuid.Must(uuid.NewV7())
+	now := time.Now()
+	e, err := db.New(pool).InsertEmail(context.Background(), db.InsertEmailParams{
+		ID: id, TenantID: tenantID, ReceivedAt: now, EnvelopeFrom: "a@b", FromHeader: "c@d", Subject: "s",
+		Status: "processed", ProcessedAt: &now, Sha256: id[:], Size: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+func insertChange(t *testing.T, b db.Booking, emailID uuid.UUID, action, summary, fields string) {
+	t.Helper()
+	_, err := db.New(pool).InsertBookingChange(context.Background(), db.InsertBookingChangeParams{
+		ID: uuid.Must(uuid.NewV7()), TenantID: b.TenantID, BookingID: b.ID, EmailID: emailID,
+		Action: action, Summary: summary, Fields: []byte(fields),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
