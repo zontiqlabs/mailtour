@@ -30,9 +30,9 @@ func TestHeaders(t *testing.T) {
 		{"empty", "", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			from, subject := headers([]byte(tc.raw))
-			if from != tc.from || subject != tc.subject {
-				t.Errorf("headers() = %q, %q, want %q, %q", from, subject, tc.from, tc.subject)
+			h := readHeader([]byte(tc.raw))
+			if h.from != tc.from || h.subject != tc.subject {
+				t.Errorf("readHeader() = %q, %q, want %q, %q", h.from, h.subject, tc.from, tc.subject)
 			}
 		})
 	}

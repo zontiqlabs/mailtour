@@ -7,6 +7,7 @@ import "./tours.tsp";
 import "./bookings.tsp";
 import "./emails.tsp";
 import "./inbound.tsp";
+import "./senders.tsp";
 
 using Http;
 using OpenAPI;
@@ -32,4 +33,5 @@ using OpenAPI;
 @tagMetadata("bookings", #{ description: "Bookings of the tenant's tours" })
 @tagMetadata("emails", #{ description: "Booking emails the tenant forwarded" })
 @tagMetadata("inbound", #{ description: "Handing over received emails" })
+@tagMetadata("senders", #{ description: "Mailboxes allowed to forward emails" })
 namespace TourGarden;

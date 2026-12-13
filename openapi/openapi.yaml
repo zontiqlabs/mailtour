@@ -16,6 +16,8 @@ info:
 
     IDs are UUIDs (version 7, so they sort by creation time). Times are RFC 3339.
 tags:
+  - name: senders
+    description: Mailboxes allowed to forward emails
   - name: inbound
     description: Handing over received emails
   - name: emails
@@ -27,6 +29,96 @@ tags:
   - name: tenants
     description: Organizations using TourGarden
 paths:
+  /v1/allowed-senders:
+    get:
+      operationId: listAllowedSenders
+      summary: List allowed senders
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllowedSenderList'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - senders
+      security:
+        - TenantKey: []
+    post:
+      operationId: createAllowedSender
+      summary: Add an allowed sender
+      parameters: []
+      responses:
+        '201':
+          description: A resource was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllowedSender'
+        '400':
+          description: The request is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The request conflicts with the current state of the resource.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - senders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAllowedSender'
+      security:
+        - TenantKey: []
+  /v1/allowed-senders/{allowedSenderId}:
+    delete:
+      operationId: deleteAllowedSender
+      summary: Remove an allowed sender
+      parameters:
+        - name: allowedSenderId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '204':
+          description: A successful request without a response body.
+        '401':
+          description: The key is missing or not valid for this request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The resource does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - senders
+      security:
+        - TenantKey: []
   /v1/bookings:
     get:
       operationId: listBookings
@@ -283,7 +375,12 @@ paths:
         Called by the mail receiver for every email sent to the shared inbound address, once per
         recipient. The email goes to the tenant whose `inboundTag` is the `+<tag>` part of the
         recipient's local part (case is ignored). The receiver passes the recipient as it is.
-        At most 10 MB.
+        At most 10 MB, with a `Message-ID` header (400 without one).
+
+        The topmost `Authentication-Results` header must be the mail receiver's
+        (`mx.cloudflare.net`): its SPF result tells who forwarded the email, and its DKIM results
+        whether a booking platform signed it. An email that fails these checks is still stored, as
+        `failed`.
       parameters:
         - name: X-Envelope-To
           in: header
@@ -730,6 +827,41 @@ components:
         default: 50
       explode: false
   schemas:
+    AllowedSender:
+      type: object
+      required:
+        - id
+        - email
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+          readOnly: true
+        email:
+          type: string
+          minLength: 3
+          description: |-
+            A mailbox address such as `jane@example.com`, without a display name or a `+` part. Stored
+            in lower case; unique within the tenant.
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+      description: |-
+        A mailbox allowed to forward emails to the tenant's inbound address. An email is read only if
+        SPF passed for its envelope sender and that sender, without a `+…` part, is an allowed sender:
+        Gmail sends forwarded mail as `jane+caf_=…@gmail.com`, Microsoft 365 as `jane+SRS=…@example.com`.
+        Add the mailboxes before turning on forwarding: emails from other senders are stored as `failed`.
+    AllowedSenderList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AllowedSender'
+      description: 'A list that has no pages: every item is returned at once.'
     Booking:
       type: object
       required:
@@ -836,6 +968,22 @@ components:
       enum:
         - active
         - canceled
+    CreateAllowedSender:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          minLength: 3
+          description: |-
+            A mailbox address such as `jane@example.com`, without a display name or a `+` part. Stored
+            in lower case; unique within the tenant.
+      description: |-
+        A mailbox allowed to forward emails to the tenant's inbound address. An email is read only if
+        SPF passed for its envelope sender and that sender, without a `+…` part, is an allowed sender:
+        Gmail sends forwarded mail as `jane+caf_=…@gmail.com`, Microsoft 365 as `jane+SRS=…@example.com`.
+        Add the mailboxes before turning on forwarding: emails from other senders are stored as `failed`.
     CreateTenant:
       type: object
       required:
@@ -874,6 +1022,7 @@ components:
       required:
         - id
         - receivedAt
+        - messageId
         - envelopeFrom
         - from
         - subject
@@ -884,6 +1033,9 @@ components:
         receivedAt:
           type: string
           format: date-time
+        messageId:
+          type: string
+          description: The `Message-ID` header. A tenant's emails have different Message-IDs.
         envelopeFrom:
           type: string
           description: The envelope sender (SMTP `MAIL FROM`).
@@ -905,9 +1057,12 @@ components:
       description: |-
         A booking email the tenant forwarded. TourGarden reads each email once, oldest first, and
         creates, changes or cancels the bookings it describes. A failed email is not read again and
-        changes nothing, so the booking it was about may be out of date: check failed emails. Other
-        emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open them
-        with `downloadRawEmail`.
+        changes nothing, so the booking it was about may be out of date: check failed emails.
+
+        Emails that fail a check on receipt are stored as `failed` and never read: an email must be
+        forwarded by an allowed sender (see `listAllowedSenders`), and an email from a booking platform
+        must be signed (DKIM) by that platform. Other emails, such as a mail provider's forwarding
+        confirmation, are also stored as `failed`: open them with `downloadRawEmail`.
     EmailPage:
       type: object
       required:
@@ -1021,8 +1176,8 @@ components:
           description: |-
             Routes the tenant's forwarded emails. The tenant forwards to the shared inbound address
             with `+<inboundTag>` added to its local part, e.g. `bookings+k7f3q6x2mz@…`. Generated when
-            the tenant is created; it cannot be changed. Keep it private: anyone who knows it can send
-            emails to the tenant.
+            the tenant is created; it cannot be changed. It is not a secret: only emails forwarded by
+            the tenant's allowed senders are read.
           readOnly: true
         disabled:
           type: boolean

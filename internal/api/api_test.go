@@ -161,7 +161,7 @@ func insertEmail(t *testing.T, tenantID uuid.UUID) db.Email {
 	now := time.Now()
 	e, err := db.New(pool).InsertEmail(context.Background(), db.InsertEmailParams{
 		ID: id, TenantID: tenantID, ReceivedAt: now, EnvelopeFrom: "a@b", FromHeader: "c@d", Subject: "s",
-		Status: "processed", ProcessedAt: &now, Sha256: id[:], Size: 1,
+		Status: "processed", ProcessedAt: &now, MessageID: "<" + id.String() + "@test>", Size: 1,
 	})
 	if err != nil {
 		t.Fatal(err)

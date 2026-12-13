@@ -19,6 +19,7 @@ Implementation conventions:
 - tenant-owned queries always take `tenant_id`, taken only from `tenantFrom(ctx)`, never from the request;
 - handlers return errors with `badRequest`/`notFound`/`conflict` (`internal/api/problem.go`), only with statuses their operation declares; any other error becomes a 500 that hides details;
 - HTTP runs on chi (oapi-codegen `chi-server`); auth and request validation against the contract run before handlers, in oapi-codegen's nethttp-middleware validator configured in `internal/api/auth.go`; request logging and panic recovery use `go-chi/httplog`;
+- the mail receiver (`mailreceiver/`) is a Cloudflare Email Worker in plain JS, with no dependencies and no build step, tested with `npm test --prefix mailreceiver` (`node --test`): it only hands emails to the API and checks nothing itself. The API checks each email on receipt (`internal/inbound/checks.go`) against the topmost `Authentication-Results` header, which Cloudflare adds;
 - the web portal (`internal/portal`) is static HTML and plain JS, a client of the API with the user's key: no server-side logic, no build step, API text set with `textContent` only;
 - tests are integration tests against PostgreSQL (testcontainers): `make test` needs Docker.
 

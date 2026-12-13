@@ -6,6 +6,10 @@ not-anonymized-yet/
 
 node_modules/
 
+# Wrangler (mail receiver): local state and local secrets.
+.wrangler/
+.dev.vars
+
 # Created by https://www.toptal.com/developers/gitignore/api/goland,go
 # Edit at https://www.toptal.com/developers/gitignore?templates=goland,go
 

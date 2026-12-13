@@ -66,6 +66,10 @@ func toTour(t db.Tour) Tour {
 	return Tour{Id: t.ID, Name: t.Name, CreatedAt: t.CreatedAt}
 }
 
+func toAllowedSender(a db.AllowedSender) AllowedSender {
+	return AllowedSender{Id: a.ID, Email: a.Email, CreatedAt: a.CreatedAt}
+}
+
 func toBooking(b db.Booking) Booking {
 	out := Booking{
 		Id:           b.ID,
@@ -94,6 +98,7 @@ func toEmail(e db.Email) Email {
 	return Email{
 		Id:            e.ID,
 		ReceivedAt:    e.ReceivedAt,
+		MessageId:     e.MessageID,
 		EnvelopeFrom:  e.EnvelopeFrom,
 		From:          e.FromHeader,
 		Subject:       e.Subject,

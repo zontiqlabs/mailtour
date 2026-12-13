@@ -234,7 +234,8 @@ async function route() {
       return;
     }
     if (!cache.tenant) cache.tenant = await api("GET", "/v1/tenant");
-    frame([link("#/bookings", "Bookings"), link("#/emails", "Emails"), link("#/tours", "Tours")]);
+    frame([link("#/bookings", "Bookings"), link("#/emails", "Emails"), link("#/tours", "Tours"),
+      link("#/senders", "Senders")]);
     const t = cache.tenant;
     app.querySelector("header").append(h("p", null,
       h("strong", null, t.name), ` · ${t.timeZone} · forward booking emails to the inbound address with `,
@@ -244,6 +245,7 @@ async function route() {
     else if (section === "emails") await tenantEmails(params);
     else if (section === "bookings" && id) await tenantBooking(id);
     else if (section === "tours") await tenantTours();
+    else if (section === "senders") await tenantSenders();
     else await tenantBookings(params);
   } catch (err) {
     if (!page) frame([]);
@@ -460,7 +462,8 @@ async function tenantEmail(id) {
   page.content.replaceChildren(
     h("h2", null, m.subject || "(no subject)"),
     fieldsTable([
-      ["Received", fmtTime(m.receivedAt, tz)], ["Envelope from", m.envelopeFrom], ["From", m.from],
+      ["Received", fmtTime(m.receivedAt, tz)], ["Message-ID", m.messageId], ["Envelope from", m.envelopeFrom],
+      ["From", m.from],
       ["Subject", m.subject], ["Status", m.status], ["Failure reason", m.failureReason],
       ["Processed", fmtTime(m.processedAt, tz)],
     ]),
@@ -518,4 +521,39 @@ async function tenantTours() {
     table(["Name", "Created", ""], rows),
     h("h2", null, "New tour"),
     create);
+}
+
+// --- Tenant: allowed senders ------------------------------------------------------------------
+
+async function tenantSenders() {
+  const { items } = await api("GET", "/v1/allowed-senders");
+  clearMessages();
+  const tz = cache.tenant.timeZone;
+
+  const rows = items.map((a) => [a.email, fmtTime(a.createdAt, tz),
+    twoStep("Remove", "Really remove?", async () => {
+      try {
+        await api("DELETE", `/v1/allowed-senders/${a.id}`);
+        await tenantSenders();
+      } catch (err) { showError(err); }
+    })]);
+
+  const email = h("input", { type: "email", required: true });
+  const add = h("form", null, h("label", null, "Mailbox ", email), " ", h("button", null, "Add sender"));
+  add.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await api("POST", "/v1/allowed-senders", { email: email.value.trim() });
+      await tenantSenders();
+    } catch (err) { showError(err); }
+  });
+
+  page.content.replaceChildren(
+    h("h2", null, "Allowed senders"),
+    h("p", null, "Only emails forwarded by these mailboxes are read; others are stored as failed. ",
+      "Add the mailbox that forwards booking emails before turning on forwarding. ",
+      "Gmail, Google Workspace and Microsoft 365 forwarding are supported."),
+    table(["Mailbox", "Added", ""], rows),
+    h("h2", null, "New sender"),
+    add);
 }

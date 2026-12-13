@@ -12,7 +12,7 @@ enum InboundEmailOutcome {
   /** Stored for the tenant whose inbound tag is in the recipient (202). */
   stored,
 
-  /** Already received: nothing changed (200). */
+  /** The tenant already has an email with this `Message-ID`: nothing changed (200). */
   duplicate,
 
   /** The recipient has no tag, or no tenant has it: the email was dropped (200). */
@@ -32,7 +32,12 @@ interface InboundEmails {
    * Called by the mail receiver for every email sent to the shared inbound address, once per
    * recipient. The email goes to the tenant whose `inboundTag` is the `+<tag>` part of the
    * recipient's local part (case is ignored). The receiver passes the recipient as it is.
-   * At most 10 MB.
+   * At most 10 MB, with a `Message-ID` header (400 without one).
+   *
+   * The topmost `Authentication-Results` header must be the mail receiver's
+   * (`mx.cloudflare.net`): its SPF result tells who forwarded the email, and its DKIM results
+   * whether a booking platform signed it. An email that fails these checks is still stored, as
+   * `failed`.
    */
   @summary("Hand over a received email")
   @post

@@ -1,8 +1,8 @@
--- Returns no row (pgx.ErrNoRows) if the tenant already has an email with the same SHA-256.
+-- Returns no row (pgx.ErrNoRows) if the tenant already has an email with the same Message-ID.
 -- name: InsertEmail :one
-INSERT INTO emails (id, tenant_id, received_at, envelope_from, from_header, subject, status, failure_reason, processed_at, sha256, size)
-VALUES (@id, @tenant_id, @received_at, @envelope_from, @from_header, @subject, @status, @failure_reason, @processed_at, @sha256, @size)
-ON CONFLICT (tenant_id, sha256) DO NOTHING
+INSERT INTO emails (id, tenant_id, received_at, message_id, envelope_from, from_header, subject, status, failure_reason, processed_at, size)
+VALUES (@id, @tenant_id, @received_at, @message_id, @envelope_from, @from_header, @subject, @status, @failure_reason, @processed_at, @size)
+ON CONFLICT (tenant_id, message_id) DO NOTHING
 RETURNING *;
 
 -- name: InsertEmailRaw :exec

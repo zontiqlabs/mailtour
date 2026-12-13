@@ -74,7 +74,7 @@ func (e *env) email(id uuid.UUID, receivedAt time.Time, subject string, raw []by
 	_, err := e.store.InsertEmail(ctx, db.InsertEmailParams{
 		ID: id, TenantID: e.tenant.ID, ReceivedAt: receivedAt, EnvelopeFrom: "fwd@example.com",
 		FromHeader: "GetYourGuide <do-not-reply@notification.getyourguide.com>", Subject: subject,
-		Status: "pending", Sha256: id[:], Size: int64(len(raw)),
+		Status: "pending", MessageID: "<" + id.String() + "@test>", Size: int64(len(raw)),
 	})
 	if err != nil {
 		e.t.Fatal(err)

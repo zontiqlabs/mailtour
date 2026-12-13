@@ -22,8 +22,8 @@ model Tenant {
   /**
    * Routes the tenant's forwarded emails. The tenant forwards to the shared inbound address
    * with `+<inboundTag>` added to its local part, e.g. `bookings+k7f3q6x2mz@…`. Generated when
-   * the tenant is created; it cannot be changed. Keep it private: anyone who knows it can send
-   * emails to the tenant.
+   * the tenant is created; it cannot be changed. It is not a secret: only emails forwarded by
+   * the tenant's allowed senders are read.
    */
   @visibility(Lifecycle.Read)
   @pattern("^[a-z2-7]{10}$")

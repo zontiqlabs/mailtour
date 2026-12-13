@@ -25,13 +25,19 @@ enum EmailStatus {
 /**
  * A booking email the tenant forwarded. TourGarden reads each email once, oldest first, and
  * creates, changes or cancels the bookings it describes. A failed email is not read again and
- * changes nothing, so the booking it was about may be out of date: check failed emails. Other
- * emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open them
- * with `downloadRawEmail`.
+ * changes nothing, so the booking it was about may be out of date: check failed emails.
+ *
+ * Emails that fail a check on receipt are stored as `failed` and never read: an email must be
+ * forwarded by an allowed sender (see `listAllowedSenders`), and an email from a booking platform
+ * must be signed (DKIM) by that platform. Other emails, such as a mail provider's forwarding
+ * confirmation, are also stored as `failed`: open them with `downloadRawEmail`.
  */
 model Email {
   id: uuid;
   receivedAt: utcDateTime;
+
+  /** The `Message-ID` header. A tenant's emails have different Message-IDs. */
+  messageId: string;
 
   /** The envelope sender (SMTP `MAIL FROM`). */
   envelopeFrom: string;

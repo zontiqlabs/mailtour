@@ -33,3 +33,13 @@ func platformOf(from string) (platform, string, bool) {
 	}
 	return platform{}, domain, false
 }
+
+// PlatformDomains returns the domains of the platform that the From header names, or nil if it
+// is not a supported platform's address.
+func PlatformDomains(from string) []string {
+	p, _, ok := platformOf(from)
+	if !ok {
+		return nil
+	}
+	return p.domains
+}

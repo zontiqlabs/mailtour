@@ -60,6 +60,9 @@ func (s *Server) DownloadRawEmail(ctx context.Context, req DownloadRawEmailReque
 func (s *Server) ReceiveInboundEmail(ctx context.Context, req ReceiveInboundEmailRequestObject) (ReceiveInboundEmailResponseObject, error) {
 	outcome, err := s.inbound.Receive(ctx, req.Params.XEnvelopeTo, req.Params.XEnvelopeFrom, req.Body)
 	var maxErr *http.MaxBytesError
+	if errors.Is(err, inbound.ErrNoMessageID) {
+		return nil, badRequest("The email has no Message-ID header.")
+	}
 	if errors.As(err, &maxErr) {
 		return nil, &HTTPError{Status: http.StatusRequestEntityTooLarge, Detail: fmt.Sprintf("The email is larger than %d bytes.", maxErr.Limit)}
 	}

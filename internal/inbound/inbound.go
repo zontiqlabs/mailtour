@@ -3,7 +3,7 @@ package inbound
 
 import (
 	"context"
-	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"regexp"
@@ -31,6 +31,9 @@ const (
 	StatusProcessed = "processed"
 	StatusFailed    = "failed"
 )
+
+// ErrNoMessageID means the email has no Message-ID header: duplicates could not be told apart.
+var ErrNoMessageID = errors.New("the email has no Message-ID header")
 
 type Receiver struct {
 	store *db.Store
@@ -81,26 +84,38 @@ func (r *Receiver) Receive(ctx context.Context, envelopeTo, envelopeFrom string,
 	if err != nil {
 		return 0, fmt.Errorf("read email: %w", err)
 	}
-	sum := sha256.Sum256(raw)
+	h := readHeader(raw)
+	if h.messageID == "" {
+		return 0, ErrNoMessageID
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return 0, err
 	}
-	from, subject := headers(raw)
 	now := r.now().UTC()
 	params := db.InsertEmailParams{
 		ID:           id,
 		TenantID:     tenant.ID,
 		ReceivedAt:   now,
+		MessageID:    h.messageID,
 		EnvelopeFrom: envelopeFrom,
-		FromHeader:   from,
-		Subject:      subject,
+		FromHeader:   h.from,
+		Subject:      h.subject,
 		Status:       StatusPending,
-		Sha256:       sum[:],
 		Size:         int64(len(raw)),
 	}
+	reason := ""
 	if tenant.Disabled {
-		reason := "the tenant was disabled"
+		reason = "the tenant was disabled"
+	} else {
+		reason, err = check(h, func(mailbox string) (bool, error) {
+			return r.store.AllowedSenderExists(ctx, db.AllowedSenderExistsParams{TenantID: tenant.ID, Email: mailbox})
+		})
+		if err != nil {
+			return 0, fmt.Errorf("check email: %w", err)
+		}
+	}
+	if reason != "" {
 		params.Status, params.FailureReason, params.ProcessedAt = StatusFailed, &reason, &now
 	}
 
@@ -125,12 +140,24 @@ func (r *Receiver) Receive(ctx context.Context, envelopeTo, envelopeFrom string,
 	return outcome, nil
 }
 
-// headers returns the decoded From and Subject headers of a raw email. Either is "" if missing or
-// unreadable: a malformed email is still stored. Encoded words in an unknown charset are kept as is.
-func headers(raw []byte) (from, subject string) {
-	h, err := enmime.DecodeHeaders(raw)
+// header holds the headers of a raw email that TourGarden uses. Missing or unreadable ones are
+// empty: a malformed email is still stored.
+type header struct {
+	from, subject, messageID string
+	// The Authentication-Results headers, topmost first.
+	authResults []string
+}
+
+// readHeader decodes the headers of a raw email. Encoded words in an unknown charset are kept as is.
+func readHeader(raw []byte) header {
+	h, err := enmime.DecodeHeaders(raw, "Message-Id", "Authentication-Results")
 	if err != nil {
-		return "", ""
+		return header{}
 	}
-	return h.Get("From"), h.Get("Subject")
+	return header{
+		from:        h.Get("From"),
+		subject:     h.Get("Subject"),
+		messageID:   strings.TrimSpace(h.Get("Message-Id")),
+		authResults: h.Values("Authentication-Results"),
+	}
 }

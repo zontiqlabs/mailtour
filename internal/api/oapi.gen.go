@@ -105,6 +105,26 @@ func (e InboundEmailOutcome) Valid() bool {
 	}
 }
 
+// AllowedSender A mailbox allowed to forward emails to the tenant's inbound address. An email is read only if
+// SPF passed for its envelope sender and that sender, without a `+…` part, is an allowed sender:
+// Gmail sends forwarded mail as `jane+caf_=…@gmail.com`, Microsoft 365 as `jane+SRS=…@example.com`.
+// Add the mailboxes before turning on forwarding: emails from other senders are stored as `failed`.
+type AllowedSender struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Email A mailbox address such as `jane@example.com`, without a display name or a `+` part. Stored
+	// in lower case; unique within the tenant.
+	Email string `json:"email"`
+
+	// Id A UUID (version 7, so IDs sort by creation time).
+	Id Uuid `json:"id"`
+}
+
+// AllowedSenderList A list that has no pages: every item is returned at once.
+type AllowedSenderList struct {
+	Items []AllowedSender `json:"items"`
+}
+
 // Booking A booking of a tour. Bookings are made and changed only by booking emails; this API reads them.
 // A cancellation sets `status` to `canceled`. Bookings are never deleted.
 type Booking struct {
@@ -170,6 +190,16 @@ type BookingPage struct {
 // BookingStatus defines model for BookingStatus.
 type BookingStatus string
 
+// CreateAllowedSender A mailbox allowed to forward emails to the tenant's inbound address. An email is read only if
+// SPF passed for its envelope sender and that sender, without a `+…` part, is an allowed sender:
+// Gmail sends forwarded mail as `jane+caf_=…@gmail.com`, Microsoft 365 as `jane+SRS=…@example.com`.
+// Add the mailboxes before turning on forwarding: emails from other senders are stored as `failed`.
+type CreateAllowedSender struct {
+	// Email A mailbox address such as `jane@example.com`, without a display name or a `+` part. Stored
+	// in lower case; unique within the tenant.
+	Email string `json:"email"`
+}
+
 // CreateTenant An organization whose tours and bookings TourGarden stores.
 type CreateTenant struct {
 	Name string `json:"name"`
@@ -193,9 +223,12 @@ type Customer struct {
 
 // Email A booking email the tenant forwarded. TourGarden reads each email once, oldest first, and
 // creates, changes or cancels the bookings it describes. A failed email is not read again and
-// changes nothing, so the booking it was about may be out of date: check failed emails. Other
-// emails, such as a mail provider's forwarding confirmation, are stored as `failed`: open them
-// with `downloadRawEmail`.
+// changes nothing, so the booking it was about may be out of date: check failed emails.
+//
+// Emails that fail a check on receipt are stored as `failed` and never read: an email must be
+// forwarded by an allowed sender (see `listAllowedSenders`), and an email from a booking platform
+// must be signed (DKIM) by that platform. Other emails, such as a mail provider's forwarding
+// confirmation, are also stored as `failed`: open them with `downloadRawEmail`.
 type Email struct {
 	// EnvelopeFrom The envelope sender (SMTP `MAIL FROM`).
 	EnvelopeFrom string `json:"envelopeFrom"`
@@ -208,6 +241,9 @@ type Email struct {
 
 	// Id A UUID (version 7, so IDs sort by creation time).
 	Id Uuid `json:"id"`
+
+	// MessageId The `Message-ID` header. A tenant's emails have different Message-IDs.
+	MessageId string `json:"messageId"`
 
 	// ProcessedAt When the email was read. Absent while `pending`.
 	ProcessedAt *time.Time  `json:"processedAt,omitempty"`
@@ -288,8 +324,8 @@ type Tenant struct {
 
 	// InboundTag Routes the tenant's forwarded emails. The tenant forwards to the shared inbound address
 	// with `+<inboundTag>` added to its local part, e.g. `bookings+k7f3q6x2mz@…`. Generated when
-	// the tenant is created; it cannot be changed. Keep it private: anyone who knows it can send
-	// emails to the tenant.
+	// the tenant is created; it cannot be changed. It is not a secret: only emails forwarded by
+	// the tenant's allowed senders are read.
 	InboundTag string `json:"inboundTag"`
 	Name       string `json:"name"`
 
@@ -398,6 +434,9 @@ type ReceiveInboundEmailParams struct {
 	XEnvelopeFrom string `json:"X-Envelope-From"`
 }
 
+// CreateAllowedSenderJSONRequestBody defines body for CreateAllowedSender for application/json ContentType.
+type CreateAllowedSenderJSONRequestBody = CreateAllowedSender
+
 // CreateTenantJSONRequestBody defines body for CreateTenant for application/json ContentType.
 type CreateTenantJSONRequestBody = CreateTenant
 
@@ -412,6 +451,15 @@ type UpdateTourApplicationMergePatchPlusJSONRequestBody = TourMergePatchUpdate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListAllowedSenders List allowed senders
+	// (GET /v1/allowed-senders)
+	ListAllowedSenders(w http.ResponseWriter, r *http.Request)
+	// CreateAllowedSender Add an allowed sender
+	// (POST /v1/allowed-senders)
+	CreateAllowedSender(w http.ResponseWriter, r *http.Request)
+	// DeleteAllowedSender Remove an allowed sender
+	// (DELETE /v1/allowed-senders/{allowedSenderId})
+	DeleteAllowedSender(w http.ResponseWriter, r *http.Request, allowedSenderId Uuid)
 	// ListBookings List bookings
 	// (GET /v1/bookings)
 	ListBookings(w http.ResponseWriter, r *http.Request, params ListBookingsParams)
@@ -471,6 +519,24 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ListAllowedSenders List allowed senders
+// (GET /v1/allowed-senders)
+func (_ Unimplemented) ListAllowedSenders(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAllowedSender Add an allowed sender
+// (POST /v1/allowed-senders)
+func (_ Unimplemented) CreateAllowedSender(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteAllowedSender Remove an allowed sender
+// (DELETE /v1/allowed-senders/{allowedSenderId})
+func (_ Unimplemented) DeleteAllowedSender(w http.ResponseWriter, r *http.Request, allowedSenderId Uuid) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListBookings List bookings
 // (GET /v1/bookings)
@@ -588,6 +654,60 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAllowedSenders operation middleware
+func (siw *ServerInterfaceWrapper) ListAllowedSenders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAllowedSenders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAllowedSender operation middleware
+func (siw *ServerInterfaceWrapper) CreateAllowedSender(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAllowedSender(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAllowedSender operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAllowedSender(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "allowedSenderId" -------------
+	var allowedSenderId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "allowedSenderId", chi.URLParam(r, "allowedSenderId"), &allowedSenderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "allowedSenderId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAllowedSender(w, r, allowedSenderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListBookings operation middleware
 func (siw *ServerInterfaceWrapper) ListBookings(w http.ResponseWriter, r *http.Request) {
@@ -1284,6 +1404,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/allowed-senders", wrapper.ListAllowedSenders)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/allowed-senders", wrapper.CreateAllowedSender)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/allowed-senders/{allowedSenderId}", wrapper.DeleteAllowedSender)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/bookings", wrapper.ListBookings)
 	})
 	r.Group(func(r chi.Router) {
@@ -1339,6 +1468,149 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 
 	return r
+}
+
+type ListAllowedSendersRequestObject struct {
+}
+
+type ListAllowedSendersResponseObject interface {
+	VisitListAllowedSendersResponse(w http.ResponseWriter) error
+}
+
+type ListAllowedSenders200JSONResponse AllowedSenderList
+
+func (response ListAllowedSenders200JSONResponse) VisitListAllowedSendersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAllowedSenders401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListAllowedSenders401ApplicationProblemPlusJSONResponse) VisitListAllowedSendersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAllowedSenderRequestObject struct {
+	Body *CreateAllowedSenderJSONRequestBody
+}
+
+type CreateAllowedSenderResponseObject interface {
+	VisitCreateAllowedSenderResponse(w http.ResponseWriter) error
+}
+
+type CreateAllowedSender201JSONResponse AllowedSender
+
+func (response CreateAllowedSender201JSONResponse) VisitCreateAllowedSenderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAllowedSender400ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAllowedSender400ApplicationProblemPlusJSONResponse) VisitCreateAllowedSenderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAllowedSender401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAllowedSender401ApplicationProblemPlusJSONResponse) VisitCreateAllowedSenderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAllowedSender409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAllowedSender409ApplicationProblemPlusJSONResponse) VisitCreateAllowedSenderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAllowedSenderRequestObject struct {
+	AllowedSenderId Uuid `json:"allowedSenderId"`
+}
+
+type DeleteAllowedSenderResponseObject interface {
+	VisitDeleteAllowedSenderResponse(w http.ResponseWriter) error
+}
+
+type DeleteAllowedSender204Response struct {
+}
+
+func (response DeleteAllowedSender204Response) VisitDeleteAllowedSenderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAllowedSender401ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteAllowedSender401ApplicationProblemPlusJSONResponse) VisitDeleteAllowedSenderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAllowedSender404ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteAllowedSender404ApplicationProblemPlusJSONResponse) VisitDeleteAllowedSenderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ListBookingsRequestObject struct {
@@ -2299,6 +2571,15 @@ func (response UpdateTour409ApplicationProblemPlusJSONResponse) VisitUpdateTourR
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListAllowedSenders List allowed senders
+	// (GET /v1/allowed-senders)
+	ListAllowedSenders(ctx context.Context, request ListAllowedSendersRequestObject) (ListAllowedSendersResponseObject, error)
+	// CreateAllowedSender Add an allowed sender
+	// (POST /v1/allowed-senders)
+	CreateAllowedSender(ctx context.Context, request CreateAllowedSenderRequestObject) (CreateAllowedSenderResponseObject, error)
+	// DeleteAllowedSender Remove an allowed sender
+	// (DELETE /v1/allowed-senders/{allowedSenderId})
+	DeleteAllowedSender(ctx context.Context, request DeleteAllowedSenderRequestObject) (DeleteAllowedSenderResponseObject, error)
 	// ListBookings List bookings
 	// (GET /v1/bookings)
 	ListBookings(ctx context.Context, request ListBookingsRequestObject) (ListBookingsResponseObject, error)
@@ -2392,6 +2673,87 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListAllowedSenders operation middleware
+func (sh *strictHandler) ListAllowedSenders(w http.ResponseWriter, r *http.Request) {
+	var request ListAllowedSendersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAllowedSenders(ctx, request.(ListAllowedSendersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAllowedSenders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAllowedSendersResponseObject); ok {
+		if err := validResponse.VisitListAllowedSendersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAllowedSender operation middleware
+func (sh *strictHandler) CreateAllowedSender(w http.ResponseWriter, r *http.Request) {
+	var request CreateAllowedSenderRequestObject
+
+	var body CreateAllowedSenderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateAllowedSender(ctx, request.(CreateAllowedSenderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAllowedSender")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAllowedSenderResponseObject); ok {
+		if err := validResponse.VisitCreateAllowedSenderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAllowedSender operation middleware
+func (sh *strictHandler) DeleteAllowedSender(w http.ResponseWriter, r *http.Request, allowedSenderId Uuid) {
+	var request DeleteAllowedSenderRequestObject
+
+	request.AllowedSenderId = allowedSenderId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteAllowedSender(ctx, request.(DeleteAllowedSenderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAllowedSender")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAllowedSenderResponseObject); ok {
+		if err := validResponse.VisitDeleteAllowedSenderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListBookings operation middleware
@@ -2887,79 +3249,91 @@ func (sh *strictHandler) UpdateTour(w http.ResponseWriter, r *http.Request, tour
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"8mz57wEA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

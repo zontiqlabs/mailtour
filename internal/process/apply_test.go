@@ -63,7 +63,7 @@ func (e *env) email() uuid.UUID {
 	id := uuid.Must(uuid.NewV7())
 	_, err := e.store.InsertEmail(ctx, db.InsertEmailParams{
 		ID: id, TenantID: e.tenant.ID, ReceivedAt: time.Now(), EnvelopeFrom: "a@b", FromHeader: "c@d",
-		Subject: "s", Status: "pending", Sha256: id[:], Size: 1,
+		Subject: "s", Status: "pending", MessageID: "<" + id.String() + "@test>", Size: 1,
 	})
 	if err != nil {
 		e.t.Fatal(err)

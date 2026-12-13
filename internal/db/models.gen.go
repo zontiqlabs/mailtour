@@ -10,6 +10,13 @@ import (
 	"github.com/google/uuid"
 )
 
+type AllowedSender struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Email     string
+	CreatedAt time.Time
+}
+
 type Booking struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
@@ -49,7 +56,6 @@ type Email struct {
 	FromHeader      string
 	Subject         string
 	Status          string
-	Sha256          []byte
 	Size            int64
 	FailureReason   *string
 	ProcessedAt     *time.Time
@@ -57,6 +63,7 @@ type Email struct {
 	LlmAnswer       []byte
 	LlmInputTokens  *int32
 	LlmOutputTokens *int32
+	MessageID       string
 }
 
 type EmailRaw struct {

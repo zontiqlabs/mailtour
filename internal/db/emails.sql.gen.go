@@ -54,7 +54,7 @@ func (q *Queries) FinishEmail(ctx context.Context, arg FinishEmailParams) (int64
 }
 
 const getEmail = `-- name: GetEmail :one
-SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, sha256, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens FROM emails WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens, message_id FROM emails WHERE tenant_id = $1 AND id = $2
 `
 
 type GetEmailParams struct {
@@ -73,7 +73,6 @@ func (q *Queries) GetEmail(ctx context.Context, arg GetEmailParams) (Email, erro
 		&i.FromHeader,
 		&i.Subject,
 		&i.Status,
-		&i.Sha256,
 		&i.Size,
 		&i.FailureReason,
 		&i.ProcessedAt,
@@ -81,6 +80,7 @@ func (q *Queries) GetEmail(ctx context.Context, arg GetEmailParams) (Email, erro
 		&i.LlmAnswer,
 		&i.LlmInputTokens,
 		&i.LlmOutputTokens,
+		&i.MessageID,
 	)
 	return i, err
 }
@@ -104,39 +104,39 @@ func (q *Queries) GetEmailRaw(ctx context.Context, arg GetEmailRawParams) ([]byt
 }
 
 const insertEmail = `-- name: InsertEmail :one
-INSERT INTO emails (id, tenant_id, received_at, envelope_from, from_header, subject, status, failure_reason, processed_at, sha256, size)
+INSERT INTO emails (id, tenant_id, received_at, message_id, envelope_from, from_header, subject, status, failure_reason, processed_at, size)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-ON CONFLICT (tenant_id, sha256) DO NOTHING
-RETURNING id, tenant_id, received_at, envelope_from, from_header, subject, status, sha256, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens
+ON CONFLICT (tenant_id, message_id) DO NOTHING
+RETURNING id, tenant_id, received_at, envelope_from, from_header, subject, status, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens, message_id
 `
 
 type InsertEmailParams struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
 	ReceivedAt    time.Time
+	MessageID     string
 	EnvelopeFrom  string
 	FromHeader    string
 	Subject       string
 	Status        string
 	FailureReason *string
 	ProcessedAt   *time.Time
-	Sha256        []byte
 	Size          int64
 }
 
-// Returns no row (pgx.ErrNoRows) if the tenant already has an email with the same SHA-256.
+// Returns no row (pgx.ErrNoRows) if the tenant already has an email with the same Message-ID.
 func (q *Queries) InsertEmail(ctx context.Context, arg InsertEmailParams) (Email, error) {
 	row := q.db.QueryRow(ctx, insertEmail,
 		arg.ID,
 		arg.TenantID,
 		arg.ReceivedAt,
+		arg.MessageID,
 		arg.EnvelopeFrom,
 		arg.FromHeader,
 		arg.Subject,
 		arg.Status,
 		arg.FailureReason,
 		arg.ProcessedAt,
-		arg.Sha256,
 		arg.Size,
 	)
 	var i Email
@@ -148,7 +148,6 @@ func (q *Queries) InsertEmail(ctx context.Context, arg InsertEmailParams) (Email
 		&i.FromHeader,
 		&i.Subject,
 		&i.Status,
-		&i.Sha256,
 		&i.Size,
 		&i.FailureReason,
 		&i.ProcessedAt,
@@ -156,6 +155,7 @@ func (q *Queries) InsertEmail(ctx context.Context, arg InsertEmailParams) (Email
 		&i.LlmAnswer,
 		&i.LlmInputTokens,
 		&i.LlmOutputTokens,
+		&i.MessageID,
 	)
 	return i, err
 }
@@ -175,7 +175,7 @@ func (q *Queries) InsertEmailRaw(ctx context.Context, arg InsertEmailRawParams) 
 }
 
 const listEmails = `-- name: ListEmails :many
-SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, sha256, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens FROM emails
+SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens, message_id FROM emails
 WHERE tenant_id = $1
   AND ($2::text IS NULL OR status = $2)
   AND ($3::uuid IS NULL OR id < $3)
@@ -213,7 +213,6 @@ func (q *Queries) ListEmails(ctx context.Context, arg ListEmailsParams) ([]Email
 			&i.FromHeader,
 			&i.Subject,
 			&i.Status,
-			&i.Sha256,
 			&i.Size,
 			&i.FailureReason,
 			&i.ProcessedAt,
@@ -221,6 +220,7 @@ func (q *Queries) ListEmails(ctx context.Context, arg ListEmailsParams) ([]Email
 			&i.LlmAnswer,
 			&i.LlmInputTokens,
 			&i.LlmOutputTokens,
+			&i.MessageID,
 		); err != nil {
 			return nil, err
 		}
@@ -233,7 +233,7 @@ func (q *Queries) ListEmails(ctx context.Context, arg ListEmailsParams) ([]Email
 }
 
 const lockPendingEmail = `-- name: LockPendingEmail :one
-SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, sha256, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens FROM emails WHERE tenant_id = $1 AND id = $2 AND status = 'pending' FOR UPDATE
+SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens, message_id FROM emails WHERE tenant_id = $1 AND id = $2 AND status = 'pending' FOR UPDATE
 `
 
 type LockPendingEmailParams struct {
@@ -252,7 +252,6 @@ func (q *Queries) LockPendingEmail(ctx context.Context, arg LockPendingEmailPara
 		&i.FromHeader,
 		&i.Subject,
 		&i.Status,
-		&i.Sha256,
 		&i.Size,
 		&i.FailureReason,
 		&i.ProcessedAt,
@@ -260,12 +259,13 @@ func (q *Queries) LockPendingEmail(ctx context.Context, arg LockPendingEmailPara
 		&i.LlmAnswer,
 		&i.LlmInputTokens,
 		&i.LlmOutputTokens,
+		&i.MessageID,
 	)
 	return i, err
 }
 
 const nextPendingEmail = `-- name: NextPendingEmail :one
-SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, sha256, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens FROM emails WHERE status = 'pending' ORDER BY received_at, id LIMIT 1
+SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens, message_id FROM emails WHERE status = 'pending' ORDER BY received_at, id LIMIT 1
 `
 
 // The oldest pending email of any tenant: the next one to read. Only the worker uses it.
@@ -280,7 +280,6 @@ func (q *Queries) NextPendingEmail(ctx context.Context) (Email, error) {
 		&i.FromHeader,
 		&i.Subject,
 		&i.Status,
-		&i.Sha256,
 		&i.Size,
 		&i.FailureReason,
 		&i.ProcessedAt,
@@ -288,6 +287,7 @@ func (q *Queries) NextPendingEmail(ctx context.Context) (Email, error) {
 		&i.LlmAnswer,
 		&i.LlmInputTokens,
 		&i.LlmOutputTokens,
+		&i.MessageID,
 	)
 	return i, err
 }
