@@ -12,6 +12,10 @@ const TIMEOUT_MS = 30_000;
 
 export default {
   async email(message, env) {
+    if (!env.API_URL || !env.INBOUND_EMAIL_KEY) {
+      // A setup mistake: keep the email for a retry once it is fixed.
+      throw new Error("The secrets API_URL and INBOUND_EMAIL_KEY must be set.");
+    }
     if (message.rawSize > MAX_SIZE) {
       message.setReject("The email is larger than 10 MB.");
       return;

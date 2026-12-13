@@ -1,12 +1,11 @@
 # The mail receiver: hands emails from Cloudflare Email Routing to the TourGarden API.
-# Set the key with `npx wrangler secret put INBOUND_EMAIL_KEY` (for `wrangler dev`, in .dev.vars).
+# Its settings are secrets, kept out of this public repository:
+#   npx wrangler secret put API_URL            (the public base URL of the API, https://…)
+#   npx wrangler secret put INBOUND_EMAIL_KEY
+# For `wrangler dev`, put both in mailreceiver/.dev.vars (ignored by git).
 name = "tourgarden-mailreceiver"
 main = "src/index.js"
 compatibility_date = "2026-12-13"
-
-[vars]
-# The public base URL of the TourGarden API.
-API_URL = "https://tourgarden.example.com"
 
 [observability]
 enabled = true

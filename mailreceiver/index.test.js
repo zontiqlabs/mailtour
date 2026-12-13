@@ -102,3 +102,12 @@ test("a too large email is rejected without calling the API", async () => {
   assert.match(m.rejected, /larger than 10 MB/);
   assert.equal(calls.length, 0);
 });
+
+test("missing settings throw so the sender retries", async () => {
+  for (const missing of ["API_URL", "INBOUND_EMAIL_KEY"]) {
+    const m = fakeMessage();
+    await assert.rejects(worker.email(m, { ...env, [missing]: "" }), /must be set/);
+    assert.equal(m.rejected, null);
+  }
+  assert.equal(calls.length, 0);
+});

@@ -22,10 +22,10 @@ To set up a tenant: add the mailbox that will forward as an allowed sender, then
 ### Setting up the mail receiver
 
 1. In Cloudflare, turn on Email Routing for the domain and, in its settings, subaddressing.
-2. In `mailreceiver/`, set `API_URL` in `wrangler.toml` to the public HTTPS address of the API, then run `npx wrangler secret put INBOUND_EMAIL_KEY` and `npx wrangler deploy`.
+2. In `mailreceiver/`, run `npx wrangler deploy`, then set the worker's two secrets: `npx wrangler secret put API_URL` (the public HTTPS address of the API) and `npx wrangler secret put INBOUND_EMAIL_KEY`. They are kept in Cloudflare, not in the repository, and survive later deploys.
 3. Add a routing rule from `inbound@<domain>` to the worker. Leave the catch-all off.
 
-Test it locally with `npx wrangler dev` (the key in `mailreceiver/.dev.vars`) and `curl -X POST 'http://localhost:8787/cdn-cgi/local/email' --url-query 'from=…' --url-query 'to=inbound+<tag>@…' --data-binary @email.eml`. Locally there is no `Authentication-Results`, so add one to the email to make it pass the checks. Run the worker's tests with `npm test --prefix mailreceiver`.
+Test it locally with `npx wrangler dev` (with `API_URL` and `INBOUND_EMAIL_KEY` in `mailreceiver/.dev.vars`, which git ignores) and `curl -X POST 'http://localhost:8787/cdn-cgi/local/email' --url-query 'from=…' --url-query 'to=inbound+<tag>@…' --data-binary @email.eml`. Locally there is no `Authentication-Results`, so add one to the email to make it pass the checks. Run the worker's tests with `npm test --prefix mailreceiver`.
 
 ## Reading emails
 
