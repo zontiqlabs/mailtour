@@ -1,0 +1,13 @@
+{
+  "actions": [
+    {
+      "action": "cancel",
+      "platform": "airbnb",
+      "match": {
+        "tour": "Korouoma Canyon",
+        "time": "2027-12-12T10:00",
+        "guests": 2
+      }
+    }
+  ]
+}

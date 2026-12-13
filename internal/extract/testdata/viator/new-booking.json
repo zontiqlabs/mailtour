@@ -1,0 +1,23 @@
+{
+  "actions": [
+    {
+      "action": "create",
+      "platform": "viator",
+      "reference": "BR-1000000001",
+      "set": {
+        "tour": "Reindeer Farm",
+        "time": "2028-09-04T10:30",
+        "tickets": {
+          "adults": 1,
+          "children": 0,
+          "infants": 0,
+          "seniors": 0
+        },
+        "customerName": "john michael doe",
+        "customerPhone": "+447700900123",
+        "customerEmail": "S-00000000000000000000000000000000+1000000001-0000000000000@expmessaging.tripadvisor.com",
+        "pickupAddress": "Hotelli Aakenus, Hotelli Aakenus, Koskikatu, Rovaniemi, Finland"
+      }
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+# Test emails are kept byte for byte, with their CRLF line endings.
+testdata/emails/** -text

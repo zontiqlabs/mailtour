@@ -1,0 +1,23 @@
+{
+  "actions": [
+    {
+      "action": "create",
+      "platform": "getyourguide",
+      "reference": "GYGT3ST2BKXQ",
+      "set": {
+        "tour": "Ranua Zoo",
+        "time": "2028-01-06T09:45",
+        "tickets": {
+          "adults": 2,
+          "children": 0,
+          "infants": 0,
+          "seniors": 0
+        },
+        "customerName": "Mariana Costa",
+        "customerPhone": "+5511900000000",
+        "customerEmail": "customer-0000000000000000@reply.getyourguide.com",
+        "pickupAddress": "Apukka Resort, Tutkijantie 28, 96900 Saarenkylä, Suomi"
+      }
+    }
+  ]
+}

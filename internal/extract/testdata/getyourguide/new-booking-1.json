@@ -1,0 +1,23 @@
+{
+  "actions": [
+    {
+      "action": "create",
+      "platform": "getyourguide",
+      "reference": "GYGT3ST1QW7M",
+      "set": {
+        "tour": "Ranua Zoo",
+        "time": "2027-10-21T09:45",
+        "tickets": {
+          "adults": 2,
+          "children": 2,
+          "infants": 0,
+          "seniors": 0
+        },
+        "customerName": "Rahul Mehta",
+        "customerPhone": "+123456789392",
+        "customerEmail": "customer-1111111111111111@reply.getyourguide.com",
+        "pickupAddress": "Glass Resort, Tähtikuja 16, 96930 Napapiiri Rovaniemi, Finland"
+      }
+    }
+  ]
+}

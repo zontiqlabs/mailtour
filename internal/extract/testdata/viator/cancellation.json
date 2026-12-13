@@ -1,0 +1,15 @@
+{
+  "actions": [
+    {
+      "action": "cancel",
+      "platform": "viator",
+      "reference": "BR-1000000004",
+      "match": {
+        "tour": "Reindeer Farm",
+        "time": "2027-12-08T10:30",
+        "guests": 2,
+        "customerName": "Helen Brown"
+      }
+    }
+  ]
+}

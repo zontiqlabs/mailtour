@@ -1,0 +1,18 @@
+{
+  "actions": [
+    {
+      "action": "update",
+      "platform": "getyourguide",
+      "reference": "GYGT3ST5EQSN",
+      "match": {
+        "tour": "Northern Lights Hunting",
+        "time": "2027-12-14T20:00",
+        "guests": 1
+      },
+      "set": {
+        "time": "2027-12-15T20:00",
+        "pickupAddress": "Lordin aukio 1, 96200 Rovaniemi, Finland"
+      }
+    }
+  ]
+}

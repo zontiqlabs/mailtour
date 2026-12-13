@@ -1,0 +1,20 @@
+{
+  "actions": [
+    {
+      "action": "create",
+      "platform": "airbnb",
+      "reference": "HMTEST01",
+      "set": {
+        "tour": "Northern Lights Hunting",
+        "time": "2027-12-23T20:30",
+        "tickets": {
+          "adults": 2,
+          "children": 0,
+          "infants": 0,
+          "seniors": 0
+        },
+        "customerName": "Daniel"
+      }
+    }
+  ]
+}

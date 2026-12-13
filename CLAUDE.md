@@ -23,6 +23,8 @@ Implementation conventions:
 
 CI (`.github/workflows/ci.yml`) runs the tests with `-race`, fails if `make generate` or `go mod tidy` change anything, and runs golangci-lint (`.golangci.yml`; locally `make lint`).
 
+Test emails: `testdata/emails/<platform>/` holds real emails, anonymized only: customer names and contacts, references and IDs, staff names and per-message tokens (Message-ID, Return-Path) replaced with fake values, every URL replaced with `https://<host>/redacted`, routing headers (Received, DKIM, Delivered-To, …) removed. Never add an email that is not anonymized; originals go in `not-anonymized-yet/` (gitignored) until they are. Each email needs its expected Markdown in `internal/emailtext/testdata/<platform>/`: create it with `go test ./internal/emailtext -update` and review it. It also needs its expected booking actions in `internal/extract/testdata/<platform>/<name>.json`, written by hand; `EXTRACT_LIVE=1 go test ./internal/extract -run TestModel` checks them against the real model (paid; needs `ANTHROPIC_API_KEY`).
+
 Spec conventions:
 
 - routes under `/v1`, camelCase fields, `operationId` = verb + resource;

@@ -1,0 +1,14 @@
+{
+  "actions": [
+    {
+      "action": "cancel",
+      "platform": "getyourguide",
+      "reference": "GYGT3ST3CNXL",
+      "match": {
+        "tour": "Northern Lights Hunting",
+        "time": "2027-12-08T20:00",
+        "customerName": "Laura Bianchi"
+      }
+    }
+  ]
+}

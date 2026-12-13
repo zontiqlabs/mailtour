@@ -1,0 +1,15 @@
+{
+  "actions": [
+    {
+      "action": "cancel",
+      "platform": "viator",
+      "reference": "BR-1000000001",
+      "match": {
+        "tour": "Reindeer Farm",
+        "time": "2028-09-04T10:30",
+        "guests": 1,
+        "customerName": "john michael doe"
+      }
+    }
+  ]
+}

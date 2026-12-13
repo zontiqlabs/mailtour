@@ -1,0 +1,14 @@
+{
+  "actions": [
+    {
+      "action": "cancel",
+      "platform": "airbnb",
+      "match": {
+        "tour": "Northern Lights Hunting",
+        "time": "2028-01-21T19:00",
+        "guests": 1,
+        "customerName": "Mei"
+      }
+    }
+  ]
+}

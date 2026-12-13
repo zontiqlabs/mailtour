@@ -1,0 +1,17 @@
+{
+  "actions": [
+    {
+      "action": "update",
+      "platform": "viator",
+      "reference": "BR-1000000003",
+      "match": {
+        "tour": "Korouoma Canyon",
+        "time": "2027-12-16T00:00",
+        "customerName": "Anna Smith"
+      },
+      "set": {
+        "time": "2027-12-10T09:00"
+      }
+    }
+  ]
+}

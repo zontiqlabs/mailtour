@@ -1,0 +1,14 @@
+{
+  "actions": [
+    {
+      "action": "cancel",
+      "platform": "getyourguide",
+      "reference": "GYGT3ST6FRTP",
+      "match": {
+        "tour": "Ranua Zoo",
+        "time": "2027-12-19T09:45",
+        "customerName": "Rossi Chiara Maria"
+      }
+    }
+  ]
+}

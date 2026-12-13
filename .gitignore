@@ -1,5 +1,8 @@
 .idea
 .env
+.DS_Store
+# Real emails before anonymizing (testdata/emails holds the anonymized copies).
+not-anonymized-yet/
 
 node_modules/
 
