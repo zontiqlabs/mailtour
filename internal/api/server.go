@@ -23,7 +23,7 @@ var _ StrictServerInterface = (*Server)(nil)
 
 type Deps struct {
 	Store           *db.Store
-	MasterKey       string
+	AdminKey        string
 	InboundEmailKey string
 	Log             *slog.Logger
 }
@@ -35,7 +35,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 		inbound: inbound.NewReceiver(d.Store),
 		log:     d.Log,
 	}
-	validate, err := newValidator(d.Store, d.MasterKey, d.InboundEmailKey, d.Log)
+	validate, err := newValidator(d.Store, d.AdminKey, d.InboundEmailKey, d.Log)
 	if err != nil {
 		return nil, err
 	}

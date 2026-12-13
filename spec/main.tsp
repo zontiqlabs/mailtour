@@ -12,14 +12,13 @@ using Http;
 using OpenAPI;
 
 /**
- * TourGarden is a place where tour bookings live. It stores a tenant's tours and bookings.
- * Bookings are created by hand through this API or from booking emails that platforms send
- * and the tenant forwards to TourGarden: to the shared inbound address, tagged with the tenant's
- * `inboundTag`.
+ * TourGarden turns booking emails into bookings. It stores a tenant's tours and the bookings
+ * read from the booking emails that platforms send and the tenant forwards to TourGarden: to the
+ * shared inbound address, tagged with the tenant's `inboundTag`. Bookings come only from emails.
  *
  * There are three kinds of keys, all sent as `Authorization: Bearer <key>`:
  *
- * - the **master key** (from the configuration) manages tenants;
+ * - the **admin key** (from the configuration) manages tenants;
  * - a **tenant key** (returned when a tenant is created) manages that tenant's data;
  * - the **inbound email key** (from the configuration) is used by the mail receiver, only to hand
  *   over received emails.

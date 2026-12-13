@@ -12,9 +12,9 @@ import (
 )
 
 const createTenant = `-- name: CreateTenant :one
-INSERT INTO tenants (id, name, time_zone, inbound_tag, disabled, api_key_hash)
+INSERT INTO tenants (id, name, time_zone, inbound_tag, disabled, key_hash)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, name, time_zone, inbound_tag, disabled, api_key_hash, created_at
+RETURNING id, name, time_zone, inbound_tag, disabled, key_hash, created_at
 `
 
 type CreateTenantParams struct {
@@ -23,7 +23,7 @@ type CreateTenantParams struct {
 	TimeZone   string
 	InboundTag string
 	Disabled   bool
-	ApiKeyHash []byte
+	KeyHash    []byte
 }
 
 func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Tenant, error) {
@@ -33,7 +33,7 @@ func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Ten
 		arg.TimeZone,
 		arg.InboundTag,
 		arg.Disabled,
-		arg.ApiKeyHash,
+		arg.KeyHash,
 	)
 	var i Tenant
 	err := row.Scan(
@@ -42,14 +42,14 @@ func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Ten
 		&i.TimeZone,
 		&i.InboundTag,
 		&i.Disabled,
-		&i.ApiKeyHash,
+		&i.KeyHash,
 		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const getTenant = `-- name: GetTenant :one
-SELECT id, name, time_zone, inbound_tag, disabled, api_key_hash, created_at FROM tenants WHERE id = $1
+SELECT id, name, time_zone, inbound_tag, disabled, key_hash, created_at FROM tenants WHERE id = $1
 `
 
 func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
@@ -61,14 +61,14 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
 		&i.TimeZone,
 		&i.InboundTag,
 		&i.Disabled,
-		&i.ApiKeyHash,
+		&i.KeyHash,
 		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const getTenantByInboundTag = `-- name: GetTenantByInboundTag :one
-SELECT id, name, time_zone, inbound_tag, disabled, api_key_hash, created_at FROM tenants WHERE inbound_tag = $1
+SELECT id, name, time_zone, inbound_tag, disabled, key_hash, created_at FROM tenants WHERE inbound_tag = $1
 `
 
 func (q *Queries) GetTenantByInboundTag(ctx context.Context, inboundTag string) (Tenant, error) {
@@ -80,18 +80,18 @@ func (q *Queries) GetTenantByInboundTag(ctx context.Context, inboundTag string) 
 		&i.TimeZone,
 		&i.InboundTag,
 		&i.Disabled,
-		&i.ApiKeyHash,
+		&i.KeyHash,
 		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const getTenantByKeyHash = `-- name: GetTenantByKeyHash :one
-SELECT id, name, time_zone, inbound_tag, disabled, api_key_hash, created_at FROM tenants WHERE api_key_hash = $1
+SELECT id, name, time_zone, inbound_tag, disabled, key_hash, created_at FROM tenants WHERE key_hash = $1
 `
 
-func (q *Queries) GetTenantByKeyHash(ctx context.Context, apiKeyHash []byte) (Tenant, error) {
-	row := q.db.QueryRow(ctx, getTenantByKeyHash, apiKeyHash)
+func (q *Queries) GetTenantByKeyHash(ctx context.Context, keyHash []byte) (Tenant, error) {
+	row := q.db.QueryRow(ctx, getTenantByKeyHash, keyHash)
 	var i Tenant
 	err := row.Scan(
 		&i.ID,
@@ -99,14 +99,14 @@ func (q *Queries) GetTenantByKeyHash(ctx context.Context, apiKeyHash []byte) (Te
 		&i.TimeZone,
 		&i.InboundTag,
 		&i.Disabled,
-		&i.ApiKeyHash,
+		&i.KeyHash,
 		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const getTenantForUpdate = `-- name: GetTenantForUpdate :one
-SELECT id, name, time_zone, inbound_tag, disabled, api_key_hash, created_at FROM tenants WHERE id = $1 FOR UPDATE
+SELECT id, name, time_zone, inbound_tag, disabled, key_hash, created_at FROM tenants WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetTenantForUpdate(ctx context.Context, id uuid.UUID) (Tenant, error) {
@@ -118,14 +118,14 @@ func (q *Queries) GetTenantForUpdate(ctx context.Context, id uuid.UUID) (Tenant,
 		&i.TimeZone,
 		&i.InboundTag,
 		&i.Disabled,
-		&i.ApiKeyHash,
+		&i.KeyHash,
 		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const listTenants = `-- name: ListTenants :many
-SELECT id, name, time_zone, inbound_tag, disabled, api_key_hash, created_at FROM tenants ORDER BY id
+SELECT id, name, time_zone, inbound_tag, disabled, key_hash, created_at FROM tenants ORDER BY id
 `
 
 func (q *Queries) ListTenants(ctx context.Context) ([]Tenant, error) {
@@ -143,7 +143,7 @@ func (q *Queries) ListTenants(ctx context.Context) ([]Tenant, error) {
 			&i.TimeZone,
 			&i.InboundTag,
 			&i.Disabled,
-			&i.ApiKeyHash,
+			&i.KeyHash,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -157,16 +157,16 @@ func (q *Queries) ListTenants(ctx context.Context) ([]Tenant, error) {
 }
 
 const setTenantKeyHash = `-- name: SetTenantKeyHash :execrows
-UPDATE tenants SET api_key_hash = $1 WHERE id = $2
+UPDATE tenants SET key_hash = $1 WHERE id = $2
 `
 
 type SetTenantKeyHashParams struct {
-	ApiKeyHash []byte
-	ID         uuid.UUID
+	KeyHash []byte
+	ID      uuid.UUID
 }
 
 func (q *Queries) SetTenantKeyHash(ctx context.Context, arg SetTenantKeyHashParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setTenantKeyHash, arg.ApiKeyHash, arg.ID)
+	result, err := q.db.Exec(ctx, setTenantKeyHash, arg.KeyHash, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -177,7 +177,7 @@ const updateTenant = `-- name: UpdateTenant :one
 UPDATE tenants
 SET name = $1, time_zone = $2, disabled = $3
 WHERE id = $4
-RETURNING id, name, time_zone, inbound_tag, disabled, api_key_hash, created_at
+RETURNING id, name, time_zone, inbound_tag, disabled, key_hash, created_at
 `
 
 type UpdateTenantParams struct {
@@ -201,7 +201,7 @@ func (q *Queries) UpdateTenant(ctx context.Context, arg UpdateTenantParams) (Ten
 		&i.TimeZone,
 		&i.InboundTag,
 		&i.Disabled,
-		&i.ApiKeyHash,
+		&i.KeyHash,
 		&i.CreatedAt,
 	)
 	return i, err

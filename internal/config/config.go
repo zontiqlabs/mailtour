@@ -10,8 +10,8 @@ import (
 type Config struct {
 	// DATABASE_URL: a PostgreSQL connection string.
 	DatabaseURL string
-	// MASTER_KEY: manages tenants.
-	MasterKey string
+	// ADMIN_KEY: manages tenants.
+	AdminKey string
 	// INBOUND_EMAIL_KEY: used by the mail receiver to hand over emails.
 	InboundEmailKey string
 	// LISTEN_ADDR: the HTTP listen address. Default :8080.
@@ -28,7 +28,7 @@ const minKeyLength = 32
 func FromEnv() (Config, error) {
 	c := Config{
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
-		MasterKey:       os.Getenv("MASTER_KEY"),
+		AdminKey:        os.Getenv("ADMIN_KEY"),
 		InboundEmailKey: os.Getenv("INBOUND_EMAIL_KEY"),
 		ListenAddr:      os.Getenv("LISTEN_ADDR"),
 		AnthropicAPIKey: os.Getenv("ANTHROPIC_API_KEY"),
@@ -46,15 +46,15 @@ func FromEnv() (Config, error) {
 		errs = append(errs, errors.New("ANTHROPIC_API_KEY is required"))
 	}
 	for name, value := range map[string]string{
-		"MASTER_KEY":        c.MasterKey,
+		"ADMIN_KEY":         c.AdminKey,
 		"INBOUND_EMAIL_KEY": c.InboundEmailKey,
 	} {
 		if len(value) < minKeyLength {
 			errs = append(errs, fmt.Errorf("%s must be at least %d characters", name, minKeyLength))
 		}
 	}
-	if c.MasterKey != "" && c.MasterKey == c.InboundEmailKey {
-		errs = append(errs, errors.New("MASTER_KEY and INBOUND_EMAIL_KEY must differ"))
+	if c.AdminKey != "" && c.AdminKey == c.InboundEmailKey {
+		errs = append(errs, errors.New("ADMIN_KEY and INBOUND_EMAIL_KEY must differ"))
 	}
 	return c, errors.Join(errs...)
 }

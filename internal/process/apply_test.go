@@ -39,7 +39,7 @@ func newEnv(t *testing.T) *env {
 	store := db.NewStore(pool)
 	id := uuid.New()
 	tenant, err := store.CreateTenant(ctx, db.CreateTenantParams{
-		ID: id, Name: "Example Tours", TimeZone: "Europe/Helsinki", InboundTag: id.String(), ApiKeyHash: id[:],
+		ID: id, Name: "Example Tours", TimeZone: "Europe/Helsinki", InboundTag: id.String(), KeyHash: id[:],
 	})
 	if err != nil {
 		t.Fatal(err)

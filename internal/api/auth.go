@@ -21,7 +21,7 @@ import (
 
 // Security scheme names in the contract.
 const (
-	schemeMaster  = "MasterKey"
+	schemeAdmin   = "AdminKey"
 	schemeTenant  = "TenantKey"
 	schemeInbound = "InboundEmailKey"
 )
@@ -68,7 +68,7 @@ var errInvalidKey = errors.New("invalid key")
 // newValidator returns middleware that checks every request against the contract before the
 // generated handler sees it: the route must exist (404/405), the key must be valid for the
 // operation (401), and the request must match its parameters and body (400, 413).
-func newValidator(store *db.Store, masterKey, inboundEmailKey string, log *slog.Logger) (func(http.Handler) http.Handler, error) {
+func newValidator(store *db.Store, adminKey, inboundEmailKey string, log *slog.Logger) (func(http.Handler) http.Handler, error) {
 	spec, err := GetSwagger()
 	if err != nil {
 		return nil, fmt.Errorf("load embedded spec: %w", err)
@@ -81,8 +81,8 @@ func newValidator(store *db.Store, masterKey, inboundEmailKey string, log *slog.
 			return errInvalidKey
 		}
 		switch input.SecuritySchemeName {
-		case schemeMaster:
-			if subtle.ConstantTimeCompare([]byte(key), []byte(masterKey)) == 1 {
+		case schemeAdmin:
+			if subtle.ConstantTimeCompare([]byte(key), []byte(adminKey)) == 1 {
 				return nil
 			}
 		case schemeInbound:

@@ -55,7 +55,7 @@ func run(log *slog.Logger) error {
 	store := db.NewStore(pool)
 	handler, err := api.NewHandler(api.Deps{
 		Store:           store,
-		MasterKey:       cfg.MasterKey,
+		AdminKey:        cfg.AdminKey,
 		InboundEmailKey: cfg.InboundEmailKey,
 		Log:             log,
 	})

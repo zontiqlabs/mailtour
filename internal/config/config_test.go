@@ -7,7 +7,7 @@ import (
 
 func setValid(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://x")
-	t.Setenv("MASTER_KEY", strings.Repeat("m", 32))
+	t.Setenv("ADMIN_KEY", strings.Repeat("m", 32))
 	t.Setenv("INBOUND_EMAIL_KEY", strings.Repeat("i", 32))
 	t.Setenv("ANTHROPIC_API_KEY", "sk-test")
 	t.Setenv("ANTHROPIC_MODEL", "")

@@ -49,7 +49,7 @@ func TestInboundEmails(t *testing.T) {
 	}
 
 	// Auth, content type and size.
-	c.expect(401, c.do("POST", "/v1/inbound-emails", masterKey, raw,
+	c.expect(401, c.do("POST", "/v1/inbound-emails", adminKey, raw,
 		"Content-Type", "message/rfc822", "X-Envelope-To", "a@b", "X-Envelope-From", "c@d"))
 	c.expect(400, c.do("POST", "/v1/inbound-emails", inboundKey, raw,
 		"Content-Type", "text/plain", "X-Envelope-To", "a@b", "X-Envelope-From", "c@d"))
@@ -100,17 +100,17 @@ func TestInboundEmails(t *testing.T) {
 func TestInboundEmailDisabledTenant(t *testing.T) {
 	c := newClient(t)
 	tenant, _ := c.newTenant()
-	c.expect(http.StatusOK, c.do("PATCH", "/v1/tenants/"+tenant.Id.String(), masterKey, map[string]any{"disabled": true}))
+	c.expect(http.StatusOK, c.do("PATCH", "/v1/tenants/"+tenant.Id.String(), adminKey, map[string]any{"disabled": true}))
 	if status, res := c.receive(tenant.InboundTag, rawEmail("x")); status != 202 || res.Result != api.Stored {
 		t.Fatalf("receive: %d %s", status, res.Result)
 	}
 
 	// Re-enable to read it back: stored as failed, with the reason.
-	c.expect(200, c.do("PATCH", "/v1/tenants/"+tenant.Id.String(), masterKey, map[string]any{"disabled": false}))
-	var rotated api.TenantApiKey
-	c.expect(200, c.do("POST", "/v1/tenants/"+tenant.Id.String()+"/rotate-key", masterKey, nil)).json(t, &rotated)
+	c.expect(200, c.do("PATCH", "/v1/tenants/"+tenant.Id.String(), adminKey, map[string]any{"disabled": false}))
+	var rotated api.NewTenantKey
+	c.expect(200, c.do("POST", "/v1/tenants/"+tenant.Id.String()+"/rotate-key", adminKey, nil)).json(t, &rotated)
 	var page api.EmailPage
-	c.expect(200, c.do("GET", "/v1/emails?status=failed", rotated.ApiKey, nil)).json(t, &page)
+	c.expect(200, c.do("GET", "/v1/emails?status=failed", rotated.Key, nil)).json(t, &page)
 	if len(page.Items) != 1 {
 		t.Fatalf("emails %+v", page.Items)
 	}

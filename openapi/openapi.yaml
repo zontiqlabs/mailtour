@@ -3,14 +3,13 @@ info:
   title: TourGarden API
   version: 0.1.0
   description: |-
-    TourGarden is a place where tour bookings live. It stores a tenant's tours and bookings.
-    Bookings are created by hand through this API or from booking emails that platforms send
-    and the tenant forwards to TourGarden: to the shared inbound address, tagged with the tenant's
-    `inboundTag`.
+    TourGarden turns booking emails into bookings. It stores a tenant's tours and the bookings
+    read from the booking emails that platforms send and the tenant forwards to TourGarden: to the
+    shared inbound address, tagged with the tenant's `inboundTag`. Bookings come only from emails.
 
     There are three kinds of keys, all sent as `Authorization: Bearer <key>`:
 
-    - the **master key** (from the configuration) manages tenants;
+    - the **admin key** (from the configuration) manages tenants;
     - a **tenant key** (returned when a tenant is created) manages that tenant's data;
     - the **inbound email key** (from the configuration) is used by the mail receiver, only to hand
     over received emails.
@@ -382,7 +381,7 @@ paths:
       tags:
         - tenants
       security:
-        - MasterKey: []
+        - AdminKey: []
     post:
       operationId: createTenant
       summary: Create a tenant
@@ -415,7 +414,7 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateTenant'
       security:
-        - MasterKey: []
+        - AdminKey: []
   /v1/tenants/{tenantId}:
     get:
       operationId: getTenant
@@ -448,7 +447,7 @@ paths:
       tags:
         - tenants
       security:
-        - MasterKey: []
+        - AdminKey: []
     patch:
       operationId: updateTenant
       summary: Change a tenant
@@ -493,7 +492,7 @@ paths:
             schema:
               $ref: '#/components/schemas/TenantMergePatchUpdate'
       security:
-        - MasterKey: []
+        - AdminKey: []
   /v1/tenants/{tenantId}/rotate-key:
     post:
       operationId: rotateTenantKey
@@ -511,7 +510,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TenantApiKey'
+                $ref: '#/components/schemas/NewTenantKey'
         '401':
           description: The key is missing or not valid for this request.
           content:
@@ -527,7 +526,7 @@ paths:
       tags:
         - tenants
       security:
-        - MasterKey: []
+        - AdminKey: []
   /v1/tours:
     get:
       operationId: listTours
@@ -959,14 +958,23 @@ components:
       type: object
       required:
         - tenant
-        - apiKey
+        - key
       properties:
         tenant:
           $ref: '#/components/schemas/Tenant'
-        apiKey:
+        key:
           type: string
           description: "The tenant's key. It is returned only here: TourGarden stores a hash of it."
       description: A new tenant and its key.
+    NewTenantKey:
+      type: object
+      required:
+        - key
+      properties:
+        key:
+          type: string
+          description: "The tenant's key. It is returned only here: TourGarden stores a hash of it."
+      description: A tenant's new key.
     Problem:
       type: object
       required:
@@ -1024,15 +1032,6 @@ components:
           format: date-time
           readOnly: true
       description: An organization whose tours and bookings TourGarden stores.
-    TenantApiKey:
-      type: object
-      required:
-        - apiKey
-      properties:
-        apiKey:
-          type: string
-          description: "The tenant's key. It is returned only here: TourGarden stores a hash of it."
-      description: A tenant's new key.
     TenantList:
       type: object
       required:
@@ -1123,14 +1122,14 @@ components:
       format: uuid
       description: A UUID (version 7, so IDs sort by creation time).
   securitySchemes:
-    MasterKey:
+    AdminKey:
       type: http
       scheme: Bearer
-      description: The master key from the configuration. Manages tenants.
+      description: The admin key from the configuration. Manages tenants.
     TenantKey:
       type: http
       scheme: Bearer
-      description: "A tenant's API key. It determines the tenant: every request made with it acts on that tenant's data."
+      description: "A tenant's key. It determines the tenant: every request made with it acts on that tenant's data."
     InboundEmailKey:
       type: http
       scheme: Bearer

@@ -57,7 +57,7 @@ func (s *Server) CreateTenant(ctx context.Context, req CreateTenantRequestObject
 			Name:       req.Body.Name,
 			TimeZone:   req.Body.TimeZone,
 			InboundTag: newInboundTag(),
-			ApiKeyHash: hashKey(key),
+			KeyHash:    hashKey(key),
 		})
 		if db.IsUniqueViolation(err, "tenants_inbound_tag_key") {
 			continue
@@ -65,7 +65,7 @@ func (s *Server) CreateTenant(ctx context.Context, req CreateTenantRequestObject
 		if err != nil {
 			return nil, err
 		}
-		return CreateTenant201JSONResponse{Tenant: toTenant(tenant), ApiKey: key}, nil
+		return CreateTenant201JSONResponse{Tenant: toTenant(tenant), Key: key}, nil
 	}
 	return nil, errors.New("could not generate a unique inbound tag")
 }
@@ -122,14 +122,14 @@ func (s *Server) UpdateTenant(ctx context.Context, req UpdateTenantRequestObject
 
 func (s *Server) RotateTenantKey(ctx context.Context, req RotateTenantKeyRequestObject) (RotateTenantKeyResponseObject, error) {
 	key := newTenantKey()
-	n, err := s.store.SetTenantKeyHash(ctx, db.SetTenantKeyHashParams{ID: req.TenantId, ApiKeyHash: hashKey(key)})
+	n, err := s.store.SetTenantKeyHash(ctx, db.SetTenantKeyHashParams{ID: req.TenantId, KeyHash: hashKey(key)})
 	if err != nil {
 		return nil, err
 	}
 	if n == 0 {
 		return nil, notFound("tenant")
 	}
-	return RotateTenantKey200JSONResponse{ApiKey: key}, nil
+	return RotateTenantKey200JSONResponse{Key: key}, nil
 }
 
 func (s *Server) GetCurrentTenant(ctx context.Context, _ GetCurrentTenantRequestObject) (GetCurrentTenantResponseObject, error) {

@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	masterKey  = "test-master-key-000000000000000000000"
+	adminKey   = "test-admin-key-0000000000000000000000"
 	inboundKey = "test-inbound-key-00000000000000000000"
 )
 
@@ -43,7 +43,7 @@ func newClient(t *testing.T) *client {
 	t.Helper()
 	h, err := api.NewHandler(api.Deps{
 		Store:           db.NewStore(pool),
-		MasterKey:       masterKey,
+		AdminKey:        adminKey,
 		InboundEmailKey: inboundKey,
 		Log:             slog.New(slog.NewTextHandler(t.Output(), &slog.HandlerOptions{Level: slog.LevelWarn})),
 	})
@@ -120,10 +120,10 @@ func (c *client) expect(want int, r response) response {
 func (c *client) newTenant() (api.Tenant, string) {
 	c.t.Helper()
 	var nt api.NewTenant
-	c.expect(201, c.do("POST", "/v1/tenants", masterKey, map[string]any{
+	c.expect(201, c.do("POST", "/v1/tenants", adminKey, map[string]any{
 		"name": "Acme Tours", "timeZone": "Europe/Lisbon",
 	})).json(c.t, &nt)
-	return nt.Tenant, nt.ApiKey
+	return nt.Tenant, nt.Key
 }
 
 func (c *client) newTour(key, name string) api.Tour {

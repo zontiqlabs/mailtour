@@ -1,4 +1,4 @@
-// TourGarden portal: a client of the API. The admin logs in with the master key and manages
+// TourGarden portal: a client of the API. The admin logs in with the admin key and manages
 // tenants; a tenant logs in with its key and sees its bookings, emails and tours. The key is kept
 // in sessionStorage, so it is gone when the tab is closed.
 //
@@ -10,10 +10,10 @@ const app = document.getElementById("app");
 // --- Session ----------------------------------------------------------------------------------
 
 const ROLES = {
-  tenant: { label: "Tenant", keyLabel: "Tenant API key", check: "/v1/tenant",
+  tenant: { label: "Tenant", keyLabel: "Tenant key", check: "/v1/tenant",
     invalid: "The tenant key is not valid or the tenant is disabled." },
-  admin: { label: "Admin", keyLabel: "Master key", check: "/v1/tenants",
-    invalid: "The master key is not valid." },
+  admin: { label: "Admin", keyLabel: "Admin key", check: "/v1/tenants",
+    invalid: "The admin key is not valid." },
 };
 
 const session = {
@@ -257,9 +257,9 @@ route();
 
 // --- Admin: tenants ---------------------------------------------------------------------------
 
-function showKey(tenant, apiKey) {
+function showKey(tenant, key) {
   showNotice(
-    h("p", null, `API key of ${tenant.name}: `, h("code", null, apiKey)),
+    h("p", null, `Tenant key of ${tenant.name}: `, h("code", null, key)),
     h("p", null, h("strong", null, "Copy it now: it is not shown again."),
       " Inbound tag: ", h("code", null, tenant.inboundTag)));
 }
@@ -299,7 +299,7 @@ async function adminTenants() {
     try {
       const res = await api("POST", "/v1/tenants", { name, timeZone });
       await adminTenants();
-      showKey(res.tenant, res.apiKey);
+      showKey(res.tenant, res.key);
     } catch (err) { showError(err); }
   });
 
@@ -319,7 +319,7 @@ async function adminTenants() {
     const rotate = twoStep("New key", "Really replace? The old key stops working", async () => {
       try {
         const res = await api("POST", `/v1/tenants/${t.id}/rotate-key`);
-        showKey(t, res.apiKey);
+        showKey(t, res.key);
       } catch (err) { showError(err); }
     });
     actions.append(edit, " ", rotate);

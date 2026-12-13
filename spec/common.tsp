@@ -9,13 +9,13 @@ namespace Shared;
 
 using TourGarden;
 
-/** The master key from the configuration. Manages tenants. */
-model MasterKey {
+/** The admin key from the configuration. Manages tenants. */
+model AdminKey {
   type: AuthType.http;
   scheme: "Bearer";
 }
 
-/** A tenant's API key. It determines the tenant: every request made with it acts on that tenant's data. */
+/** A tenant's key. It determines the tenant: every request made with it acts on that tenant's data. */
 model TenantKey {
   type: AuthType.http;
   scheme: "Bearer";

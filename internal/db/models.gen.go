@@ -70,7 +70,7 @@ type Tenant struct {
 	TimeZone   string
 	InboundTag string
 	Disabled   bool
-	ApiKeyHash []byte
+	KeyHash    []byte
 	CreatedAt  time.Time
 }
 

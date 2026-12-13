@@ -42,17 +42,17 @@ model NewTenant {
   tenant: Tenant;
 
   /** The tenant's key. It is returned only here: TourGarden stores a hash of it. */
-  apiKey: string;
+  key: string;
 }
 
 /** A tenant's new key. */
-model TenantApiKey {
+model NewTenantKey {
   /** The tenant's key. It is returned only here: TourGarden stores a hash of it. */
-  apiKey: string;
+  key: string;
 }
 
 @route("/v1/tenants")
-@useAuth(MasterKey)
+@useAuth(AdminKey)
 @tag("tenants")
 interface Tenants {
   @summary("List tenants")
@@ -84,7 +84,7 @@ interface Tenants {
   @route("/{tenantId}/rotate-key")
   @post
   @operationId("rotateTenantKey")
-  rotateKey(@path tenantId: uuid): TenantApiKey | Unauthorized | NotFound;
+  rotateKey(@path tenantId: uuid): NewTenantKey | Unauthorized | NotFound;
 }
 
 @route("/v1/tenant")
