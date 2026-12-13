@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// platform is everything specific to one booking platform. Emails are forwarded to TourGarden
+// platform is everything specific to one booking platform. Emails are forwarded to Mailtour
 // automatically, so their From address is the platform's own and tells which platform sent them.
 type platform struct {
 	name    string   // stored on bookings, e.g. "viator"

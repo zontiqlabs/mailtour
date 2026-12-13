@@ -17,9 +17,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/zontiqlabs/tourgarden/internal/api"
-	"github.com/zontiqlabs/tourgarden/internal/db"
-	"github.com/zontiqlabs/tourgarden/internal/db/dbtest"
+	"github.com/zontiqlabs/mailtour/internal/api"
+	"github.com/zontiqlabs/mailtour/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/db/dbtest"
 )
 
 const (

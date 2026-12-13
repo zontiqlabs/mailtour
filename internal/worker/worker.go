@@ -10,10 +10,10 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/zontiqlabs/tourgarden/internal/db"
-	"github.com/zontiqlabs/tourgarden/internal/emailtext"
-	"github.com/zontiqlabs/tourgarden/internal/extract"
-	"github.com/zontiqlabs/tourgarden/internal/process"
+	"github.com/zontiqlabs/mailtour/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/emailtext"
+	"github.com/zontiqlabs/mailtour/internal/extract"
+	"github.com/zontiqlabs/mailtour/internal/process"
 )
 
 type Worker struct {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/emersion/go-msgauth/authres"
 
-	"github.com/zontiqlabs/tourgarden/internal/extract"
+	"github.com/zontiqlabs/mailtour/internal/extract"
 )
 
 // receiverID is the authserv-id of the mail receiver's Authentication-Results header.

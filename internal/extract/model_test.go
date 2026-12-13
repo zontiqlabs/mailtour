@@ -18,7 +18,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/zontiqlabs/tourgarden/internal/emailtext"
+	"github.com/zontiqlabs/mailtour/internal/emailtext"
 )
 
 var update = flag.Bool("update", false, "with EXTRACT_LIVE=1, overwrite testdata/**/*.json with the model's answers (review the diff)")

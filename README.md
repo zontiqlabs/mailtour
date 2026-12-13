@@ -1,6 +1,6 @@
-# TourGarden
+# Mailtour
 
-TourGarden turns booking emails into bookings. Tenants (organizations) forward the booking emails that platforms such as GetYourGuide, Viator and Airbnb send them; TourGarden reads each email and creates, changes or cancels the booking it describes. Bookings come only from emails. Other systems read bookings, their history and failed emails through the REST API; TourGarden sends nothing out on its own.
+Mailtour turns booking emails into bookings. Tenants (organizations) forward the booking emails that platforms such as GetYourGuide, Viator and Airbnb send them; Mailtour reads each email and creates, changes or cancels the booking it describes. Bookings come only from emails. Other systems read bookings, their history and failed emails through the REST API; Mailtour sends nothing out on its own.
 
 It runs as a Docker container next to PostgreSQL.
 
@@ -35,7 +35,7 @@ A worker inside the server reads pending emails one at a time, in the order they
 
 The contract is written in [TypeSpec](https://typespec.io) in `spec/` and compiled to OpenAPI 3.1 in `openapi/openapi.yaml`. The Go server code in `internal/api/` is generated from that file with [oapi-codegen](https://github.com/oapi-codegen/oapi-codegen).
 
-TourGarden has three keys, all sent as `Authorization: Bearer <key>`:
+Mailtour has three keys, all sent as `Authorization: Bearer <key>`:
 
 - **admin key** (configuration): manages tenants;
 - **tenant key** (returned when a tenant is created): manages that tenant's tours, allowed senders, bookings and emails;
@@ -43,7 +43,7 @@ TourGarden has three keys, all sent as `Authorization: Bearer <key>`:
 
 ## Web portal
 
-The server also serves a minimal web portal at `/`, a static page that uses the API. Choose **Admin** and enter the admin key to create, change and disable tenants and to replace their keys; choose **Tenant** and enter a tenant key to see that tenant's bookings (with the changes each email made), its emails (with the reason a failed one was not applied, and the raw email) and to manage its tours and allowed senders. The key is kept only in the browser tab (`sessionStorage`) and sent with each API request, so serve TourGarden over HTTPS in production.
+The server also serves a minimal web portal at `/`, a static page that uses the API. Choose **Admin** and enter the admin key to create, change and disable tenants and to replace their keys; choose **Tenant** and enter a tenant key to see that tenant's bookings (with the changes each email made), its emails (with the reason a failed one was not applied, and the raw email) and to manage its tours and allowed senders. The key is kept only in the browser tab (`sessionStorage`) and sent with each API request, so serve Mailtour over HTTPS in production.
 
 ## Configuration
 

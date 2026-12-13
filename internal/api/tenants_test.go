@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/zontiqlabs/tourgarden/internal/api"
+	"github.com/zontiqlabs/mailtour/internal/api"
 )
 
 func TestTenants(t *testing.T) {

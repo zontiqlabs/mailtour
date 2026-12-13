@@ -12,10 +12,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/zontiqlabs/tourgarden/internal/db"
-	"github.com/zontiqlabs/tourgarden/internal/db/dbtest"
-	"github.com/zontiqlabs/tourgarden/internal/extract"
-	"github.com/zontiqlabs/tourgarden/internal/worker"
+	"github.com/zontiqlabs/mailtour/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/db/dbtest"
+	"github.com/zontiqlabs/mailtour/internal/extract"
+	"github.com/zontiqlabs/mailtour/internal/worker"
 )
 
 var pool *pgxpool.Pool

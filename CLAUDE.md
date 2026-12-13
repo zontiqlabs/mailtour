@@ -1,4 +1,4 @@
-# TourGarden
+# Mailtour
 
 The API is spec-first.
 
@@ -34,4 +34,4 @@ Spec conventions:
 - errors are RFC 9457 problem details (`application/problem+json`);
 - `PATCH` is a JSON Merge Patch (`MergePatchUpdate<T>`);
 - only emails and bookings are paged (`...PageParameters`, `Page<T>`); other lists return everything (`List<T>`);
-- helpers live in the `Shared` namespace so only what operations use is emitted; models that should appear under their own name live in `namespace TourGarden`.
+- helpers live in the `Shared` namespace so only what operations use is emitted; models that should appear under their own name live in `namespace Mailtour`.

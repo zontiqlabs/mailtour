@@ -11,7 +11,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
-	"github.com/zontiqlabs/tourgarden/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/db"
 )
 
 // Run starts PostgreSQL, applies the migrations, sets *pool and runs the tests. It returns the exit
@@ -19,7 +19,7 @@ import (
 func Run(m *testing.M, pool **pgxpool.Pool) int {
 	ctx := context.Background()
 	container, err := tcpostgres.Run(ctx, "postgres:18",
-		tcpostgres.WithDatabase("tourgarden"),
+		tcpostgres.WithDatabase("mailtour"),
 		tcpostgres.BasicWaitStrategies(),
 	)
 	if err != nil {

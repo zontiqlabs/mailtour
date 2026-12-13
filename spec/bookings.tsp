@@ -6,7 +6,7 @@ using Http;
 using OpenAPI;
 using Shared;
 
-namespace TourGarden;
+namespace Mailtour;
 
 enum BookingStatus {
   active,

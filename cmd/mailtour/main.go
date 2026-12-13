@@ -1,4 +1,4 @@
-// Command tourgarden runs the TourGarden API server and the worker that reads booking emails.
+// Command mailtour runs the Mailtour API server and the worker that reads booking emails.
 package main
 
 import (
@@ -18,12 +18,12 @@ import (
 	// Time zones are validated with time.LoadLocation: embed the database so it works in minimal images.
 	_ "time/tzdata"
 
-	"github.com/zontiqlabs/tourgarden/internal/api"
-	"github.com/zontiqlabs/tourgarden/internal/config"
-	"github.com/zontiqlabs/tourgarden/internal/db"
-	"github.com/zontiqlabs/tourgarden/internal/extract"
-	"github.com/zontiqlabs/tourgarden/internal/portal"
-	"github.com/zontiqlabs/tourgarden/internal/worker"
+	"github.com/zontiqlabs/mailtour/internal/api"
+	"github.com/zontiqlabs/mailtour/internal/config"
+	"github.com/zontiqlabs/mailtour/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/extract"
+	"github.com/zontiqlabs/mailtour/internal/portal"
+	"github.com/zontiqlabs/mailtour/internal/worker"
 )
 
 func main() {

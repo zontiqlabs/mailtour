@@ -1,4 +1,4 @@
-// TourGarden portal: a client of the API. The admin logs in with the admin key and manages
+// Mailtour portal: a client of the API. The admin logs in with the admin key and manages
 // tenants; a tenant logs in with its key and sees its bookings, emails and tours. The key is kept
 // in sessionStorage, so it is gone when the tab is closed.
 //
@@ -147,7 +147,7 @@ function frame(nav) {
   const content = h("div", null, "Loading…");
   app.replaceChildren(
     h("header", null,
-      h("h1", null, "TourGarden"),
+      h("h1", null, "Mailtour"),
       h("nav", null, nav, h("button", { type: "button", onclick: logOut }, "Log out"))),
     error, notice, content);
   page = { error, notice, content };
@@ -211,7 +211,7 @@ function renderLogin(message) {
     session.logIn(role, key.value);
     if (location.hash) route(); else location.hash = "#/";
   });
-  app.replaceChildren(h("h1", null, "TourGarden"), error, form);
+  app.replaceChildren(h("h1", null, "Mailtour"), error, form);
   key.focus();
 }
 
@@ -517,7 +517,7 @@ async function tenantTours() {
 
   page.content.replaceChildren(
     h("h2", null, "Tours"),
-    h("p", null, "TourGarden matches booking emails to these names."),
+    h("p", null, "Mailtour matches booking emails to these names."),
     table(["Name", "Created", ""], rows),
     h("h2", null, "New tour"),
     create);

@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/zontiqlabs/tourgarden/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/db"
 )
 
 const allowedSenderKey = "allowed_senders_tenant_email_key"

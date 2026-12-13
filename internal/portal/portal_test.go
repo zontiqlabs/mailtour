@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zontiqlabs/tourgarden/internal/portal"
+	"github.com/zontiqlabs/mailtour/internal/portal"
 )
 
 func get(t *testing.T, path string) *httptest.ResponseRecorder {

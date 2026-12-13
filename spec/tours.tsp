@@ -6,7 +6,7 @@ using Http;
 using OpenAPI;
 using Shared;
 
-namespace TourGarden;
+namespace Mailtour;
 
 /** A tour the tenant sells. Booking emails are matched to tours by name. */
 model Tour {

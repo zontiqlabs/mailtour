@@ -6,7 +6,7 @@ using Http;
 using OpenAPI;
 using Shared;
 
-namespace TourGarden;
+namespace Mailtour;
 
 enum EmailStatus {
   /** Waiting to be read. */
@@ -23,7 +23,7 @@ enum EmailStatus {
 }
 
 /**
- * A booking email the tenant forwarded. TourGarden reads each email once, oldest first, and
+ * A booking email the tenant forwarded. Mailtour reads each email once, oldest first, and
  * creates, changes or cancels the bookings it describes. A failed email is not read again and
  * changes nothing, so the booking it was about may be out of date: check failed emails.
  *

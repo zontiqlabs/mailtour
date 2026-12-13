@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/zontiqlabs/tourgarden/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/db"
 )
 
 // newTenantKey returns a random tenant key with 256 bits of entropy.

@@ -1,4 +1,4 @@
-// The mail receiver: a Cloudflare Email Worker that hands every received email to the TourGarden
+// The mail receiver: a Cloudflare Email Worker that hands every received email to the Mailtour
 // API (POST /v1/inbound-emails). It checks nothing itself: the API decides.
 //
 // A temporary problem (the API is down or answers 5xx, the key is wrong, a timeout) throws, so
@@ -42,7 +42,7 @@ export default {
       message.setReject(await problemDetail(res));
       return;
     }
-    throw new Error(`TourGarden API answered ${res.status}: ${await problemDetail(res)}`);
+    throw new Error(`Mailtour API answered ${res.status}: ${await problemDetail(res)}`);
   },
 };
 

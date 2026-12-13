@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/zontiqlabs/tourgarden/internal/db"
-	"github.com/zontiqlabs/tourgarden/internal/inbound"
+	"github.com/zontiqlabs/mailtour/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/inbound"
 )
 
 func (s *Server) ListEmails(ctx context.Context, req ListEmailsRequestObject) (ListEmailsResponseObject, error) {

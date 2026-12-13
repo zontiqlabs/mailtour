@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
-  title: TourGarden API
+  title: Mailtour API
   version: 0.1.0
   description: |-
-    TourGarden turns booking emails into bookings. It stores a tenant's tours and the bookings
-    read from the booking emails that platforms send and the tenant forwards to TourGarden: to the
+    Mailtour turns booking emails into bookings. It stores a tenant's tours and the bookings
+    read from the booking emails that platforms send and the tenant forwards to Mailtour: to the
     shared inbound address, tagged with the tenant's `inboundTag`. Bookings come only from emails.
 
     There are three kinds of keys, all sent as `Authorization: Bearer <key>`:
@@ -27,7 +27,7 @@ tags:
   - name: tours
     description: Tours the tenant sells
   - name: tenants
-    description: Organizations using TourGarden
+    description: Organizations using Mailtour
 paths:
   /v1/allowed-senders:
     get:
@@ -996,7 +996,7 @@ components:
         timeZone:
           type: string
           description: An IANA time zone, such as `Europe/Lisbon`. Booking dates without a time are read as 00:00 in this zone.
-      description: An organization whose tours and bookings TourGarden stores.
+      description: An organization whose tours and bookings Mailtour stores.
     CreateTour:
       type: object
       required:
@@ -1055,7 +1055,7 @@ components:
           format: date-time
           description: When the email was read. Absent while `pending`.
       description: |-
-        A booking email the tenant forwarded. TourGarden reads each email once, oldest first, and
+        A booking email the tenant forwarded. Mailtour reads each email once, oldest first, and
         creates, changes or cancels the bookings it describes. A failed email is not read again and
         changes nothing, so the booking it was about may be out of date: check failed emails.
 
@@ -1119,7 +1119,7 @@ components:
           $ref: '#/components/schemas/Tenant'
         key:
           type: string
-          description: "The tenant's key. It is returned only here: TourGarden stores a hash of it."
+          description: "The tenant's key. It is returned only here: Mailtour stores a hash of it."
       description: A new tenant and its key.
     NewTenantKey:
       type: object
@@ -1128,7 +1128,7 @@ components:
       properties:
         key:
           type: string
-          description: "The tenant's key. It is returned only here: TourGarden stores a hash of it."
+          description: "The tenant's key. It is returned only here: Mailtour stores a hash of it."
       description: A tenant's new key.
     Problem:
       type: object
@@ -1186,7 +1186,7 @@ components:
           type: string
           format: date-time
           readOnly: true
-      description: An organization whose tours and bookings TourGarden stores.
+      description: An organization whose tours and bookings Mailtour stores.
     TenantList:
       type: object
       required:
@@ -1209,7 +1209,7 @@ components:
         disabled:
           type: boolean
           description: A disabled tenant's key is refused, and its incoming emails are stored as `failed`.
-      description: An organization whose tours and bookings TourGarden stores.
+      description: An organization whose tours and bookings Mailtour stores.
     Tickets:
       type: object
       required:

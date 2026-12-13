@@ -1,5 +1,5 @@
 {
-  "name": "tourgarden-mailreceiver",
+  "name": "mailtour-mailreceiver",
   "private": true,
   "type": "module",
   "scripts": {

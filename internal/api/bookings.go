@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 
-	"github.com/zontiqlabs/tourgarden/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/db"
 )
 
 func (s *Server) ListBookings(ctx context.Context, req ListBookingsRequestObject) (ListBookingsResponseObject, error) {

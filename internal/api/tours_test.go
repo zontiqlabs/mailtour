@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zontiqlabs/tourgarden/internal/api"
+	"github.com/zontiqlabs/mailtour/internal/api"
 )
 
 func TestTours(t *testing.T) {

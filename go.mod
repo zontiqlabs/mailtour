@@ -1,4 +1,4 @@
-module github.com/zontiqlabs/tourgarden
+module github.com/zontiqlabs/mailtour
 
 go 1.27.5
 

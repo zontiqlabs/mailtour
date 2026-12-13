@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/zontiqlabs/tourgarden/internal/api"
+	"github.com/zontiqlabs/mailtour/internal/api"
 )
 
 // passed is the mail receiver's Authentication-Results header for an email forwarded by

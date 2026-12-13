@@ -6,7 +6,7 @@ using Http;
 using OpenAPI;
 using Shared;
 
-namespace TourGarden;
+namespace Mailtour;
 
 enum InboundEmailOutcome {
   /** Stored for the tenant whose inbound tag is in the recipient (202). */

@@ -6,9 +6,9 @@ using Http;
 using OpenAPI;
 using Shared;
 
-namespace TourGarden;
+namespace Mailtour;
 
-/** An organization whose tours and bookings TourGarden stores. */
+/** An organization whose tours and bookings Mailtour stores. */
 model Tenant {
   @visibility(Lifecycle.Read)
   id: uuid;
@@ -41,13 +41,13 @@ model Tenant {
 model NewTenant {
   tenant: Tenant;
 
-  /** The tenant's key. It is returned only here: TourGarden stores a hash of it. */
+  /** The tenant's key. It is returned only here: Mailtour stores a hash of it. */
   key: string;
 }
 
 /** A tenant's new key. */
 model NewTenantKey {
-  /** The tenant's key. It is returned only here: TourGarden stores a hash of it. */
+  /** The tenant's key. It is returned only here: Mailtour stores a hash of it. */
   key: string;
 }
 

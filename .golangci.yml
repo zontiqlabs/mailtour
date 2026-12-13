@@ -20,4 +20,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/zontiqlabs/tourgarden
+        - github.com/zontiqlabs/mailtour

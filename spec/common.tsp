@@ -7,7 +7,7 @@ using Http;
 // uses ends up in the OpenAPI file.
 namespace Shared;
 
-using TourGarden;
+using Mailtour;
 
 /** The admin key from the configuration. Manages tenants. */
 model AdminKey {

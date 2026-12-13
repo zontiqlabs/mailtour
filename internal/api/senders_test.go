@@ -3,7 +3,7 @@ package api_test
 import (
 	"testing"
 
-	"github.com/zontiqlabs/tourgarden/internal/api"
+	"github.com/zontiqlabs/mailtour/internal/api"
 )
 
 func TestAllowedSenders(t *testing.T) {

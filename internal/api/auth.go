@@ -16,7 +16,7 @@ import (
 	"github.com/go-chi/httplog/v3"
 	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
 
-	"github.com/zontiqlabs/tourgarden/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/db"
 )
 
 // Security scheme names in the contract.

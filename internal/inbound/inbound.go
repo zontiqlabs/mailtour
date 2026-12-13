@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jhillyerd/enmime/v2"
 
-	"github.com/zontiqlabs/tourgarden/internal/db"
+	"github.com/zontiqlabs/mailtour/internal/db"
 )
 
 // Outcome is what happened to a received email.
@@ -140,7 +140,7 @@ func (r *Receiver) Receive(ctx context.Context, envelopeTo, envelopeFrom string,
 	return outcome, nil
 }
 
-// header holds the headers of a raw email that TourGarden uses. Missing or unreadable ones are
+// header holds the headers of a raw email that Mailtour uses. Missing or unreadable ones are
 // empty: a malformed email is still stored.
 type header struct {
 	from, subject, messageID string

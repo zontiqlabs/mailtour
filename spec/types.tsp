@@ -2,7 +2,7 @@ import "@typespec/http";
 
 using Http;
 
-namespace TourGarden;
+namespace Mailtour;
 
 /** A UUID (version 7, so IDs sort by creation time). */
 @format("uuid")

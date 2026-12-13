@@ -6,7 +6,7 @@ using Http;
 using OpenAPI;
 using Shared;
 
-namespace TourGarden;
+namespace Mailtour;
 
 /**
  * A mailbox allowed to forward emails to the tenant's inbound address. An email is read only if
