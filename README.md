@@ -4,6 +4,10 @@ TourGarden turns booking emails into bookings. Tenants (organizations) forward t
 
 It runs as a Docker container next to PostgreSQL.
 
+## Reading emails
+
+A worker inside the server reads pending emails one at a time, in the order they were received. For each email it turns the body into short Markdown and asks Claude what the email does to which booking. It then applies that in one transaction, or marks the email `failed` with the reason. After a temporary error, such as the Claude API being unavailable, it waits (30 seconds, doubling up to 10 minutes) and tries the same email again, so emails about one booking are never applied out of order. Run a single instance: two would sometimes read the same email twice (it is applied once, but paid for twice).
+
 ## API
 
 The contract is written in [TypeSpec](https://typespec.io) in `spec/` and compiled to OpenAPI 3.1 in `openapi/openapi.yaml`. The Go server code in `internal/api/` is generated from that file with [oapi-codegen](https://github.com/oapi-codegen/oapi-codegen).
@@ -24,6 +28,8 @@ Environment variables:
 | `MASTER_KEY`        | yes      | The master key, at least 32 characters.                           |
 | `INBOUND_EMAIL_KEY` | yes      | The inbound email key, at least 32 characters, different from the master key. |
 | `LISTEN_ADDR`       | no       | HTTP listen address. Default `:8080`.                             |
+| `ANTHROPIC_API_KEY` | yes      | Anthropic API key, used to read booking emails with Claude.       |
+| `ANTHROPIC_MODEL`   | no       | Claude model that reads emails. Default `claude-opus-5-5`.        |
 
 ## Test data
 

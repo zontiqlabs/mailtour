@@ -81,3 +81,52 @@ func TestExtractRejectsUnknownSenderWithoutCalling(t *testing.T) {
 		}
 	}
 }
+
+func TestExtractErrors(t *testing.T) {
+	message := func(stop string) string {
+		return `{"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-test", "content": [],
+			"stop_reason": "` + stop + `", "stop_sequence": null, "usage": {"input_tokens": 10, "output_tokens": 1}}`
+	}
+	apiError := `{"type": "error", "error": {"type": "invalid_request_error", "message": "prompt is too long"}}`
+	for _, tc := range []struct {
+		name     string
+		status   int
+		body     string
+		rejected string // "" means a temporary error
+	}{
+		{"refusal", 200, message("refusal"), "the model declined the email"},
+		{"max tokens", 200, message("max_tokens"), "the model's answer was too long"},
+		{"no text", 200, message("end_turn"), "the model's answer has no text"},
+		{"bad request", 400, apiError, "the Claude API refused the request: "},
+		{"too large", 413, apiError, "the Claude API refused the request: "},
+		{"overloaded", 529, apiError, ""},
+		{"rate limit", 429, apiError, ""},
+		{"bad key", 401, apiError, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer srv.Close()
+			c := &Claude{
+				client: anthropic.NewClient(option.WithBaseURL(srv.URL), option.WithAPIKey("test"), option.WithMaxRetries(0)),
+				model:  DefaultModel,
+			}
+			res, err := c.Extract(context.Background(), Input{Location: helsinki, From: "GetYourGuide <x@getyourguide.com>"})
+			var rejected *RejectedError
+			switch {
+			case err == nil:
+				t.Fatal("no error")
+			case tc.rejected == "" && errors.As(err, &rejected):
+				t.Errorf("want a temporary error, got %v", err)
+			case tc.rejected != "" && (!errors.As(err, &rejected) || !strings.HasPrefix(rejected.Reason, tc.rejected)):
+				t.Errorf("want rejection %q, got %v", tc.rejected, err)
+			}
+			if tc.status == 200 && (res.Usage.Model != "claude-test" || res.Usage.InputTokens != 10) {
+				t.Errorf("usage not kept: %+v", res.Usage)
+			}
+		})
+	}
+}

@@ -16,6 +16,10 @@ type Config struct {
 	InboundEmailKey string
 	// LISTEN_ADDR: the HTTP listen address. Default :8080.
 	ListenAddr string
+	// ANTHROPIC_API_KEY: reads emails with Claude.
+	AnthropicAPIKey string
+	// ANTHROPIC_MODEL: the Claude model. Empty means extract.DefaultModel.
+	AnthropicModel string
 }
 
 // minKeyLength keeps configured keys from being guessable.
@@ -27,6 +31,8 @@ func FromEnv() (Config, error) {
 		MasterKey:       os.Getenv("MASTER_KEY"),
 		InboundEmailKey: os.Getenv("INBOUND_EMAIL_KEY"),
 		ListenAddr:      os.Getenv("LISTEN_ADDR"),
+		AnthropicAPIKey: os.Getenv("ANTHROPIC_API_KEY"),
+		AnthropicModel:  os.Getenv("ANTHROPIC_MODEL"),
 	}
 	if c.ListenAddr == "" {
 		c.ListenAddr = ":8080"
@@ -35,6 +41,9 @@ func FromEnv() (Config, error) {
 	var errs []error
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
+	}
+	if c.AnthropicAPIKey == "" {
+		errs = append(errs, errors.New("ANTHROPIC_API_KEY is required"))
 	}
 	for name, value := range map[string]string{
 		"MASTER_KEY":        c.MasterKey,

@@ -263,3 +263,31 @@ func (q *Queries) LockPendingEmail(ctx context.Context, arg LockPendingEmailPara
 	)
 	return i, err
 }
+
+const nextPendingEmail = `-- name: NextPendingEmail :one
+SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, sha256, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens FROM emails WHERE status = 'pending' ORDER BY received_at, id LIMIT 1
+`
+
+// The oldest pending email of any tenant: the next one to read. Only the worker uses it.
+func (q *Queries) NextPendingEmail(ctx context.Context) (Email, error) {
+	row := q.db.QueryRow(ctx, nextPendingEmail)
+	var i Email
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ReceivedAt,
+		&i.EnvelopeFrom,
+		&i.FromHeader,
+		&i.Subject,
+		&i.Status,
+		&i.Sha256,
+		&i.Size,
+		&i.FailureReason,
+		&i.ProcessedAt,
+		&i.LlmModel,
+		&i.LlmAnswer,
+		&i.LlmInputTokens,
+		&i.LlmOutputTokens,
+	)
+	return i, err
+}

@@ -39,3 +39,7 @@ UPDATE emails SET
     llm_input_tokens = @llm_input_tokens,
     llm_output_tokens = @llm_output_tokens
 WHERE tenant_id = @tenant_id AND id = @id AND status = 'pending';
+
+-- The oldest pending email of any tenant: the next one to read. Only the worker uses it.
+-- name: NextPendingEmail :one
+SELECT * FROM emails WHERE status = 'pending' ORDER BY received_at, id LIMIT 1;

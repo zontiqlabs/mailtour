@@ -77,10 +77,15 @@ func (e *env) apply(actions ...extract.Action) db.Email {
 	id := e.email()
 	res := extract.Result{Actions: actions, Raw: json.RawMessage(`{"actions":[]}`),
 		Usage: extract.Usage{Model: "claude-test", InputTokens: 100, OutputTokens: 20}}
-	if err := process.Apply(ctx, e.store, e.tenant, id, res, nil); err != nil {
+	out, err := process.Apply(ctx, e.store, e.tenant, id, res, nil)
+	if err != nil {
 		e.t.Fatal(err)
 	}
-	return e.getEmail(id)
+	email := e.getEmail(id)
+	if out.Status != email.Status || out.Reason != deref(email.FailureReason) {
+		e.t.Errorf("outcome %+v, stored %s %q", out, email.Status, deref(email.FailureReason))
+	}
+	return email
 }
 
 func (e *env) getEmail(id uuid.UUID) db.Email {
@@ -370,7 +375,7 @@ func TestExtractErrors(t *testing.T) {
 
 	// Rejected: failed with the reason. No model call happened, so no LLM columns.
 	id := e.email()
-	err := process.Apply(ctx, e.store, e.tenant, id, extract.Result{}, &extract.RejectedError{Reason: "not from a supported platform (example.com)"})
+	_, err := process.Apply(ctx, e.store, e.tenant, id, extract.Result{}, &extract.RejectedError{Reason: "not from a supported platform (example.com)"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +388,7 @@ func TestExtractErrors(t *testing.T) {
 	// The model's answer isn't JSON: stored as a JSON string.
 	id = e.email()
 	res := extract.Result{Raw: json.RawMessage("not json"), Usage: extract.Usage{Model: "m"}}
-	if err := process.Apply(ctx, e.store, e.tenant, id, res, &extract.RejectedError{Reason: "bad answer"}); err != nil {
+	if _, err := process.Apply(ctx, e.store, e.tenant, id, res, &extract.RejectedError{Reason: "bad answer"}); err != nil {
 		t.Fatal(err)
 	}
 	if email := e.getEmail(id); string(email.LlmAnswer) != `"not json"` {
@@ -393,7 +398,7 @@ func TestExtractErrors(t *testing.T) {
 	// Temporary: returned, and the email stays pending, untouched.
 	id = e.email()
 	temporary := errors.New("overloaded")
-	if err := process.Apply(ctx, e.store, e.tenant, id, extract.Result{}, temporary); !errors.Is(err, temporary) {
+	if _, err := process.Apply(ctx, e.store, e.tenant, id, extract.Result{}, temporary); !errors.Is(err, temporary) {
 		t.Errorf("got %v", err)
 	}
 	if email := e.getEmail(id); email.Status != "pending" || email.ProcessedAt != nil || email.LlmModel != nil {
@@ -402,7 +407,7 @@ func TestExtractErrors(t *testing.T) {
 
 	// An email that is not pending is not touched again.
 	done := e.apply()
-	if err := process.Apply(ctx, e.store, e.tenant, done.ID, extract.Result{}, nil); err == nil {
+	if _, err := process.Apply(ctx, e.store, e.tenant, done.ID, extract.Result{}, nil); err == nil {
 		t.Error("applied a processed email again")
 	}
 }

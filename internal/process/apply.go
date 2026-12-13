@@ -32,19 +32,25 @@ func (f *failure) Error() string { return f.reason }
 
 func fail(format string, args ...any) error { return &failure{reason: fmt.Sprintf(format, args...)} }
 
+// Outcome is how reading an email ended.
+type Outcome struct {
+	Status string // processed or failed
+	Reason string // why it failed
+}
+
 // Apply records what reading one email produced. A temporary extract error (anything but
 // *extract.RejectedError) is returned as is and nothing is written: the email stays pending.
 // Otherwise every action is applied and the email becomes processed, or, if one action can't be
 // applied, nothing is changed and the email becomes failed with the reason. Both store the model's
 // answer and usage. The email must be pending.
-func Apply(ctx context.Context, store *db.Store, tenant db.Tenant, emailID uuid.UUID, res extract.Result, extractErr error) error {
+func Apply(ctx context.Context, store *db.Store, tenant db.Tenant, emailID uuid.UUID, res extract.Result, extractErr error) (Outcome, error) {
 	var rejected *extract.RejectedError
 	if extractErr != nil && !errors.As(extractErr, &rejected) {
-		return extractErr
+		return Outcome{}, extractErr
 	}
 	loc, err := time.LoadLocation(tenant.TimeZone)
 	if err != nil {
-		return fmt.Errorf("tenant time zone: %w", err)
+		return Outcome{}, fmt.Errorf("tenant time zone: %w", err)
 	}
 	a := applier{tenantID: tenant.ID, emailID: emailID, loc: loc}
 
@@ -71,11 +77,18 @@ func Apply(ctx context.Context, store *db.Store, tenant db.Tenant, emailID uuid.
 	})
 	var f *failure
 	if errors.As(err, &f) {
-		return store.WithTx(ctx, func(q *db.Queries) error {
+		err = store.WithTx(ctx, func(q *db.Queries) error {
 			return a.finish(ctx, q, res, statusFailed, &f.reason)
 		})
+		if err != nil {
+			return Outcome{}, err
+		}
+		return Outcome{Status: statusFailed, Reason: f.reason}, nil
 	}
-	return err
+	if err != nil {
+		return Outcome{}, err
+	}
+	return Outcome{Status: statusProcessed}, nil
 }
 
 type applier struct {

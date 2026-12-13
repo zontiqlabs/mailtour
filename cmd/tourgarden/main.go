@@ -1,4 +1,4 @@
-// Command tourgarden runs the TourGarden API server.
+// Command tourgarden runs the TourGarden API server and the worker that reads booking emails.
 package main
 
 import (
@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -20,6 +21,8 @@ import (
 	"github.com/zontiqlabs/tourgarden/internal/api"
 	"github.com/zontiqlabs/tourgarden/internal/config"
 	"github.com/zontiqlabs/tourgarden/internal/db"
+	"github.com/zontiqlabs/tourgarden/internal/extract"
+	"github.com/zontiqlabs/tourgarden/internal/worker"
 )
 
 func main() {
@@ -48,8 +51,9 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	store := db.NewStore(pool)
 	handler, err := api.NewHandler(api.Deps{
-		Store:           db.NewStore(pool),
+		Store:           store,
 		MasterKey:       cfg.MasterKey,
 		InboundEmailKey: cfg.InboundEmailKey,
 		Log:             log,
@@ -66,6 +70,16 @@ func run(log *slog.Logger) error {
 		WriteTimeout:      2 * time.Minute,
 		IdleTimeout:       2 * time.Minute,
 	}
+	// The worker stops when ctx is done; run waits for it before returning.
+	workerCtx, stopWorker := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		w := worker.New(store, extract.NewClaude(cfg.AnthropicAPIKey, cfg.AnthropicModel), log)
+		w.Run(workerCtx)
+	})
+	defer wg.Wait()
+	defer stopWorker()
+
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("listening", "addr", cfg.ListenAddr)
