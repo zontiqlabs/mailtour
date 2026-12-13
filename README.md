@@ -58,6 +58,10 @@ Environment variables:
 | `ANTHROPIC_API_KEY` | yes      | Anthropic API key, used to read booking emails with Claude.       |
 | `ANTHROPIC_MODEL`   | no       | Claude model that reads emails. Default `claude-opus-5-5`.        |
 
+## Releases
+
+Pushing a version tag builds the Docker image and publishes it to GitHub Container Registry, with a GitHub release: `git tag v0.1.0 && git push origin v0.1.0` gives `ghcr.io/zontiqlabs/mailtour:0.1.0` and `:latest` (`.github/workflows/release.yml`).
+
 ## Test data
 
 `testdata/emails/` holds booking emails used to test reading emails. They are based on real emails from GetYourGuide, Viator and Airbnb and have been anonymized: names, phone numbers, email and postal addresses of customers and staff, booking references and other IDs, and the tour operator's identity are replaced with made-up values; all dates are shifted; link addresses are removed; customer messages are reworded. A few emails in `testdata/emails/synthetic/` are made up entirely. Any resemblance to real people or bookings is unintended.
