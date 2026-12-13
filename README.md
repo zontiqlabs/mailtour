@@ -1,66 +1,51 @@
 # Mailtour
 
-Mailtour turns booking emails into bookings. Tenants (organizations) forward the booking emails that platforms such as GetYourGuide, Viator and Airbnb send them; Mailtour reads each email and creates, changes or cancels the booking it describes. Bookings come only from emails. Other systems read bookings, their history and failed emails through the REST API; Mailtour sends nothing out on its own.
+Mailtour turns booking emails into bookings.
 
-It runs as a Docker container next to PostgreSQL.
+Tour operators get an email from GetYourGuide, Viator or Airbnb for every new booking, change and cancellation. Mailtour reads these emails with Claude and keeps an up-to-date list of bookings, with the history of each one. Other systems read the bookings through a REST API, so they don't need an integration with every platform.
 
-## Receiving emails
+## How it works
 
-Each tenant forwards its booking emails automatically to one shared inbound address, with its `inboundTag` added after a `+`: `inbound+k7f3q6x2mz@<domain>`. The tag only says which tenant an email belongs to; it is not a secret.
+1. A tour operator (a *tenant*) sets up its mailbox once to **forward booking emails automatically** to its own Mailtour address, such as `inbound+k7f3q6x2mz@<domain>`. After that nobody has to do anything: forwarding by hand is not supported.
+2. Mailtour checks that each email was forwarded by the tenant's mailbox and really comes from the platform, then creates, changes or cancels the booking it describes.
+3. Other systems read the bookings through the API. In the web portal the tenant sees its bookings, its emails and why an email could not be used.
 
-The **mail receiver** in `mailreceiver/` is a Cloudflare Email Worker. It hands every email to `POST /v1/inbound-emails` and checks nothing itself. When the API is down, answers 5xx or rejects the inbound email key, the worker fails, so Cloudflare answers the sending server with a temporary error and that server retries later. Emails the API refuses for good (unknown tag, no `Message-ID`, larger than 10 MB) are rejected, so their sender gets a bounce.
+## Running Mailtour
 
-The API stores every email it accepts, but only reads one that passes these checks, based on the `Authentication-Results` header that Cloudflare adds on top of the email:
+Mailtour is a Docker image (`ghcr.io/zontiqlabs/mailtour`) that runs next to PostgreSQL; see `compose.yml`. Serve it over HTTPS. It is configured with environment variables:
 
-- **Forwarded by an allowed sender.** SPF passed for the envelope sender, and that sender, without its `+…` part, is one of the tenant's allowed senders (`/v1/allowed-senders`, or **Senders** in the portal). Gmail, Google Workspace (`jane+caf_=…@gmail.com`) and Microsoft 365 (`jane+SRS=…@example.com`) forwarding are supported. Forwarders that rewrite the sender as `SRS0=…`, and forwarding by hand, are not.
-- **Signed by the platform.** An email from GetYourGuide, Viator or Airbnb has a valid DKIM signature from that platform's domain.
+| Variable            | Required | Description                                                                         |
+|---------------------|----------|-------------------------------------------------------------------------------------|
+| `DATABASE_URL`      | yes      | PostgreSQL connection string. Migrations run at startup.                            |
+| `ADMIN_KEY`         | yes      | The admin key, at least 32 characters.                                              |
+| `INBOUND_EMAIL_KEY` | yes      | The key the mail receiver uses, at least 32 characters, different from the admin key. |
+| `ANTHROPIC_API_KEY` | yes      | Anthropic API key, used to read emails with Claude.                                 |
+| `ANTHROPIC_MODEL`   | no       | Claude model. Default `claude-opus-5-5`.                                            |
+| `LISTEN_ADDR`       | no       | HTTP listen address. Default `:8080`.                                               |
 
-An email that fails a check is stored as `failed` with the reason and never read. Emails are told apart by `Message-ID`: a second email with the same one is a duplicate and is dropped.
+Run a single instance.
 
-To set up a tenant: add the mailbox that will forward as an allowed sender, then turn on forwarding to the inbound address. The mail provider's confirmation email shows up among the tenant's failed emails (it is not from an allowed sender); open its raw email in the portal to confirm.
+## Setting up the mail receiver
 
-### Setting up the mail receiver
+Emails reach Mailtour through a Cloudflare Email Worker (`mailreceiver/`).
 
-1. In Cloudflare, turn on Email Routing for the domain and, in its settings, subaddressing.
-2. In `mailreceiver/`, run `npx wrangler deploy`, then set the worker's two secrets: `npx wrangler secret put API_URL` (the public HTTPS address of the API) and `npx wrangler secret put INBOUND_EMAIL_KEY`. They are kept in Cloudflare, not in the repository, and survive later deploys.
+1. In Cloudflare, turn on Email Routing for the domain and, in its settings, subaddressing. Email Routing replaces the domain's MX records, so use a subdomain if the domain already receives mail.
+2. In `mailreceiver/`, run `npx wrangler deploy`, then `npx wrangler secret put API_URL` (Mailtour's HTTPS address) and `npx wrangler secret put INBOUND_EMAIL_KEY`.
 3. Add a routing rule from `inbound@<domain>` to the worker. Leave the catch-all off.
 
-Test it locally with `npx wrangler dev` (with `API_URL` and `INBOUND_EMAIL_KEY` in `mailreceiver/.dev.vars`, which git ignores) and `curl -X POST 'http://localhost:8787/cdn-cgi/local/email' --url-query 'from=…' --url-query 'to=inbound+<tag>@…' --data-binary @email.eml`. Locally there is no `Authentication-Results`, so add one to the email to make it pass the checks. Run the worker's tests with `npm test --prefix mailreceiver`.
+## Setting up a tenant
 
-## Reading emails
+1. Open the portal (`https://<your Mailtour>/`), log in as **Admin** with the admin key and create the tenant. Note its tenant key and inbound address.
+2. Log in as **Tenant** with the tenant key. Add the tenant's tours, and under **Senders** the mailbox that will forward.
+3. In that mailbox (Gmail, Google Workspace or Microsoft 365), add the inbound address as a forwarding address. The provider's confirmation email shows up among the tenant's failed emails; open its raw email to confirm.
+4. Turn on automatic forwarding, for all mail or with a filter for the platforms' emails.
 
-A worker inside the server reads pending emails one at a time, in the order they were received. For each email it turns the body into short Markdown and asks Claude what the email does to which booking. It then applies that in one transaction, or marks the email `failed` with the reason. After a temporary error, such as the Claude API being unavailable, it waits (30 seconds, doubling up to 10 minutes) and tries the same email again, so emails about one booking are never applied out of order. Run a single instance: two would sometimes read the same email twice (it is applied once, but paid for twice).
+## Technical details
 
-## API
-
-The contract is written in [TypeSpec](https://typespec.io) in `spec/` and compiled to OpenAPI 3.1 in `openapi/openapi.yaml`. The Go server code in `internal/api/` is generated from that file with [oapi-codegen](https://github.com/oapi-codegen/oapi-codegen).
-
-Mailtour has three keys, all sent as `Authorization: Bearer <key>`:
-
-- **admin key** (configuration): manages tenants;
-- **tenant key** (returned when a tenant is created): manages that tenant's tours, allowed senders, bookings and emails;
-- **inbound email key** (configuration): hands over received emails.
-
-## Web portal
-
-The server also serves a minimal web portal at `/`, a static page that uses the API. Choose **Admin** and enter the admin key to create, change and disable tenants and to replace their keys; choose **Tenant** and enter a tenant key to see that tenant's bookings (with the changes each email made), its emails (with the reason a failed one was not applied, and the raw email) and to manage its tours and allowed senders. The key is kept only in the browser tab (`sessionStorage`) and sent with each API request, so serve Mailtour over HTTPS in production.
-
-## Configuration
-
-Environment variables:
-
-| Variable            | Required | Description                                                       |
-|---------------------|----------|-------------------------------------------------------------------|
-| `DATABASE_URL`      | yes      | PostgreSQL connection string. Migrations run at startup.          |
-| `ADMIN_KEY`         | yes      | The admin key, at least 32 characters.                            |
-| `INBOUND_EMAIL_KEY` | yes      | The inbound email key, at least 32 characters, different from the admin key. |
-| `LISTEN_ADDR`       | no       | HTTP listen address. Default `:8080`.                             |
-| `ANTHROPIC_API_KEY` | yes      | Anthropic API key, used to read booking emails with Claude.       |
-| `ANTHROPIC_MODEL`   | no       | Claude model that reads emails. Default `claude-opus-5-5`.        |
-
-## Releases
-
-Pushing a version tag builds the Docker image and publishes it to GitHub Container Registry, with a GitHub release: `git tag v0.1.0 && git push origin v0.1.0` gives `ghcr.io/zontiqlabs/mailtour:0.1.0` and `:latest` (`.github/workflows/release.yml`).
+- **API.** Written in [TypeSpec](https://typespec.io) (`spec/`), compiled to `openapi/openapi.yaml`. Keys are sent as `Authorization: Bearer <key>`: the admin key manages tenants, a tenant key manages that tenant's data, the inbound email key hands over received emails.
+- **Checks on received emails.** Based on the `Authentication-Results` header Cloudflare adds: SPF must pass for a sender on the tenant's allowed list (its `+…` part ignored), and a platform's email must have a valid DKIM signature from that platform. An email that fails is stored as `failed` with the reason and never read. Emails with the same `Message-ID` are duplicates and are dropped. If Mailtour is down, the sending server retries later.
+- **Reading emails.** Emails are read one at a time, in the order received. After a temporary error, such as Claude being unavailable, the same email is retried with a growing delay.
+- **Development.** `make generate` after changing the spec or queries, `make test` (needs Docker), `make lint`, and `npm test --prefix mailreceiver`. Run the worker locally with `npx wrangler dev`, using `mailreceiver/.dev.vars`.
 
 ## Test data
 
