@@ -6,6 +6,16 @@ Tour operators get an email from GetYourGuide, Viator or Airbnb for every new bo
 Mailtour reads these emails with LLM and keeps an up-to-date list of bookings, with the history of each one. 
 Other systems read the bookings through a REST API, so they don't need an integration with every platform.
 
+## Supported platforms
+
+| Platform     | Emails sent from                |
+|--------------|---------------------------------|
+| GetYourGuide | `getyourguide.com`              |
+| Viator       | `viator.com`, `tripadvisor.com` |
+| Airbnb       | `airbnb.com`                    |
+
+New bookings, changes and cancellations update the bookings. Other emails from these platforms, such as messages, reviews and payouts, are kept but change nothing. Emails from other senders are not read.
+
 ## How it works
 
 1. A tour operator (a *tenant*) sets up its mailbox once to **forward booking emails automatically** to its own Mailtour address, such as `inbound+k7f3q6x2mz@example.com`.
