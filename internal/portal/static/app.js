@@ -502,7 +502,7 @@ async function tenantTours() {
       } catch (err) { showError(err); }
     });
     actions.append(rename, " ", del);
-    return [nameCell, fmtTime(t.createdAt, tz), actions];
+    return [nameCell, h("code", null, t.id), fmtTime(t.createdAt, tz), actions];
   });
 
   const name = h("input", { required: true });
@@ -518,7 +518,7 @@ async function tenantTours() {
   page.content.replaceChildren(
     h("h2", null, "Tours"),
     h("p", null, "Mailtour matches booking emails to these names."),
-    table(["Name", "Created", ""], rows),
+    table(["Name", "ID", "Created", ""], rows),
     h("h2", null, "New tour"),
     create);
 }
