@@ -24,3 +24,9 @@ Environment variables:
 | `MASTER_KEY`        | yes      | The master key, at least 32 characters.                           |
 | `INBOUND_EMAIL_KEY` | yes      | The inbound email key, at least 32 characters, different from the master key. |
 | `LISTEN_ADDR`       | no       | HTTP listen address. Default `:8080`.                             |
+
+## Test data
+
+`testdata/emails/` holds booking emails used to test reading emails. They are based on real emails from GetYourGuide, Viator and Airbnb and have been anonymized: names, phone numbers, email and postal addresses of customers and staff, booking references and other IDs, and the tour operator's identity are replaced with made-up values; all dates are shifted; link addresses are removed; customer messages are reworded. A few emails in `testdata/emails/synthetic/` are made up entirely. Any resemblance to real people or bookings is unintended.
+
+If you believe something in this data still identifies you, please open an issue and it will be removed.
