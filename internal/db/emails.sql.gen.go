@@ -12,6 +12,47 @@ import (
 	"github.com/google/uuid"
 )
 
+const finishEmail = `-- name: FinishEmail :execrows
+UPDATE emails SET
+    status = $1,
+    failure_reason = $2,
+    processed_at = now(),
+    llm_model = $3,
+    llm_answer = $4,
+    llm_input_tokens = $5,
+    llm_output_tokens = $6
+WHERE tenant_id = $7 AND id = $8 AND status = 'pending'
+`
+
+type FinishEmailParams struct {
+	Status          string
+	FailureReason   *string
+	LlmModel        *string
+	LlmAnswer       []byte
+	LlmInputTokens  *int32
+	LlmOutputTokens *int32
+	TenantID        uuid.UUID
+	ID              uuid.UUID
+}
+
+// Records how reading the email ended. Returns 0 if the email is no longer pending.
+func (q *Queries) FinishEmail(ctx context.Context, arg FinishEmailParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishEmail,
+		arg.Status,
+		arg.FailureReason,
+		arg.LlmModel,
+		arg.LlmAnswer,
+		arg.LlmInputTokens,
+		arg.LlmOutputTokens,
+		arg.TenantID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getEmail = `-- name: GetEmail :one
 SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, sha256, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens FROM emails WHERE tenant_id = $1 AND id = $2
 `
@@ -189,4 +230,36 @@ func (q *Queries) ListEmails(ctx context.Context, arg ListEmailsParams) ([]Email
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockPendingEmail = `-- name: LockPendingEmail :one
+SELECT id, tenant_id, received_at, envelope_from, from_header, subject, status, sha256, size, failure_reason, processed_at, llm_model, llm_answer, llm_input_tokens, llm_output_tokens FROM emails WHERE tenant_id = $1 AND id = $2 AND status = 'pending' FOR UPDATE
+`
+
+type LockPendingEmailParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) LockPendingEmail(ctx context.Context, arg LockPendingEmailParams) (Email, error) {
+	row := q.db.QueryRow(ctx, lockPendingEmail, arg.TenantID, arg.ID)
+	var i Email
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ReceivedAt,
+		&i.EnvelopeFrom,
+		&i.FromHeader,
+		&i.Subject,
+		&i.Status,
+		&i.Sha256,
+		&i.Size,
+		&i.FailureReason,
+		&i.ProcessedAt,
+		&i.LlmModel,
+		&i.LlmAnswer,
+		&i.LlmInputTokens,
+		&i.LlmOutputTokens,
+	)
+	return i, err
 }

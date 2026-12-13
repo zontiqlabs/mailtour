@@ -29,3 +29,35 @@ WHERE tenant_id = @tenant_id
        OR (activity_time, id) > (sqlc.narg(after_time), sqlc.narg(after_id)::uuid))
 ORDER BY activity_time, id
 LIMIT @row_limit;
+
+-- name: GetBookingByReference :one
+SELECT * FROM bookings
+WHERE tenant_id = @tenant_id AND platform = @platform AND reference = @reference
+FOR UPDATE;
+
+-- Active bookings of a platform for one tour at one time: the candidates for an email without a
+-- booking reference.
+-- name: FindActiveBookings :many
+SELECT * FROM bookings
+WHERE tenant_id = @tenant_id AND platform = @platform AND tour_id = @tour_id
+  AND activity_time = @activity_time AND status = 'active'
+ORDER BY id
+LIMIT 50
+FOR UPDATE;
+
+-- name: UpdateBooking :one
+UPDATE bookings SET
+    tour_id = @tour_id,
+    status = @status,
+    activity_time = @activity_time,
+    adults = @adults,
+    children = @children,
+    infants = @infants,
+    seniors = @seniors,
+    customer_name = @customer_name,
+    customer_phone = @customer_phone,
+    customer_email = @customer_email,
+    pickup_address = @pickup_address,
+    updated_at = now()
+WHERE tenant_id = @tenant_id AND id = @id
+RETURNING *;

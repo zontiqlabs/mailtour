@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,11 +16,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/zontiqlabs/tourgarden/internal/api"
 	"github.com/zontiqlabs/tourgarden/internal/db"
+	"github.com/zontiqlabs/tourgarden/internal/db/dbtest"
 )
 
 const (
@@ -32,41 +30,7 @@ const (
 var pool *pgxpool.Pool
 
 func TestMain(m *testing.M) {
-	os.Exit(runTests(m))
-}
-
-func runTests(m *testing.M) int {
-	ctx := context.Background()
-	container, err := tcpostgres.Run(ctx, "postgres:18",
-		tcpostgres.WithDatabase("tourgarden"),
-		tcpostgres.BasicWaitStrategies(),
-	)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "start postgres (is Docker running?):", err)
-		return 1
-	}
-	defer func() {
-		if err := testcontainers.TerminateContainer(container); err != nil {
-			fmt.Fprintln(os.Stderr, "terminate postgres:", err)
-		}
-	}()
-
-	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	pool, err = pgxpool.New(ctx, dsn)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	defer pool.Close()
-	if err := db.Migrate(ctx, pool); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	return m.Run()
+	os.Exit(dbtest.Run(m, &pool))
 }
 
 // client calls the API in-process. Tests share one database, so each creates its own tenants.

@@ -24,3 +24,18 @@ WHERE tenant_id = @tenant_id
   AND (sqlc.narg(before_id)::uuid IS NULL OR id < sqlc.narg(before_id))
 ORDER BY id DESC
 LIMIT @row_limit;
+
+-- name: LockPendingEmail :one
+SELECT * FROM emails WHERE tenant_id = @tenant_id AND id = @id AND status = 'pending' FOR UPDATE;
+
+-- Records how reading the email ended. Returns 0 if the email is no longer pending.
+-- name: FinishEmail :execrows
+UPDATE emails SET
+    status = @status,
+    failure_reason = @failure_reason,
+    processed_at = now(),
+    llm_model = @llm_model,
+    llm_answer = @llm_answer,
+    llm_input_tokens = @llm_input_tokens,
+    llm_output_tokens = @llm_output_tokens
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'pending';

@@ -86,6 +86,67 @@ func (q *Queries) CreateBooking(ctx context.Context, arg CreateBookingParams) (B
 	return i, err
 }
 
+const findActiveBookings = `-- name: FindActiveBookings :many
+SELECT id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, platform, reference, created_at, updated_at FROM bookings
+WHERE tenant_id = $1 AND platform = $2 AND tour_id = $3
+  AND activity_time = $4 AND status = 'active'
+ORDER BY id
+LIMIT 50
+FOR UPDATE
+`
+
+type FindActiveBookingsParams struct {
+	TenantID     uuid.UUID
+	Platform     string
+	TourID       uuid.UUID
+	ActivityTime time.Time
+}
+
+// Active bookings of a platform for one tour at one time: the candidates for an email without a
+// booking reference.
+func (q *Queries) FindActiveBookings(ctx context.Context, arg FindActiveBookingsParams) ([]Booking, error) {
+	rows, err := q.db.Query(ctx, findActiveBookings,
+		arg.TenantID,
+		arg.Platform,
+		arg.TourID,
+		arg.ActivityTime,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Booking{}
+	for rows.Next() {
+		var i Booking
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.TourID,
+			&i.Status,
+			&i.ActivityTime,
+			&i.Adults,
+			&i.Children,
+			&i.Infants,
+			&i.Seniors,
+			&i.CustomerName,
+			&i.CustomerPhone,
+			&i.CustomerEmail,
+			&i.PickupAddress,
+			&i.Platform,
+			&i.Reference,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getBooking = `-- name: GetBooking :one
 SELECT id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, platform, reference, created_at, updated_at FROM bookings WHERE tenant_id = $1 AND id = $2
 `
@@ -97,6 +158,43 @@ type GetBookingParams struct {
 
 func (q *Queries) GetBooking(ctx context.Context, arg GetBookingParams) (Booking, error) {
 	row := q.db.QueryRow(ctx, getBooking, arg.TenantID, arg.ID)
+	var i Booking
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.TourID,
+		&i.Status,
+		&i.ActivityTime,
+		&i.Adults,
+		&i.Children,
+		&i.Infants,
+		&i.Seniors,
+		&i.CustomerName,
+		&i.CustomerPhone,
+		&i.CustomerEmail,
+		&i.PickupAddress,
+		&i.Platform,
+		&i.Reference,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getBookingByReference = `-- name: GetBookingByReference :one
+SELECT id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, platform, reference, created_at, updated_at FROM bookings
+WHERE tenant_id = $1 AND platform = $2 AND reference = $3
+FOR UPDATE
+`
+
+type GetBookingByReferenceParams struct {
+	TenantID  uuid.UUID
+	Platform  string
+	Reference string
+}
+
+func (q *Queries) GetBookingByReference(ctx context.Context, arg GetBookingByReferenceParams) (Booking, error) {
+	row := q.db.QueryRow(ctx, getBookingByReference, arg.TenantID, arg.Platform, arg.Reference)
 	var i Booking
 	err := row.Scan(
 		&i.ID,
@@ -196,4 +294,77 @@ func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]B
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateBooking = `-- name: UpdateBooking :one
+UPDATE bookings SET
+    tour_id = $1,
+    status = $2,
+    activity_time = $3,
+    adults = $4,
+    children = $5,
+    infants = $6,
+    seniors = $7,
+    customer_name = $8,
+    customer_phone = $9,
+    customer_email = $10,
+    pickup_address = $11,
+    updated_at = now()
+WHERE tenant_id = $12 AND id = $13
+RETURNING id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, platform, reference, created_at, updated_at
+`
+
+type UpdateBookingParams struct {
+	TourID        uuid.UUID
+	Status        string
+	ActivityTime  time.Time
+	Adults        int32
+	Children      int32
+	Infants       int32
+	Seniors       int32
+	CustomerName  *string
+	CustomerPhone *string
+	CustomerEmail *string
+	PickupAddress *string
+	TenantID      uuid.UUID
+	ID            uuid.UUID
+}
+
+func (q *Queries) UpdateBooking(ctx context.Context, arg UpdateBookingParams) (Booking, error) {
+	row := q.db.QueryRow(ctx, updateBooking,
+		arg.TourID,
+		arg.Status,
+		arg.ActivityTime,
+		arg.Adults,
+		arg.Children,
+		arg.Infants,
+		arg.Seniors,
+		arg.CustomerName,
+		arg.CustomerPhone,
+		arg.CustomerEmail,
+		arg.PickupAddress,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i Booking
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.TourID,
+		&i.Status,
+		&i.ActivityTime,
+		&i.Adults,
+		&i.Children,
+		&i.Infants,
+		&i.Seniors,
+		&i.CustomerName,
+		&i.CustomerPhone,
+		&i.CustomerEmail,
+		&i.PickupAddress,
+		&i.Platform,
+		&i.Reference,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
