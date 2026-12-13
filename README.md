@@ -18,6 +18,10 @@ Keys, all sent as `Authorization: Bearer <key>`:
 - **tenant key** (returned when a tenant is created): manages that tenant's tours, bookings and emails;
 - **inbound email key** (configuration): hands over received emails.
 
+## Web portal
+
+The server also serves a minimal web portal at `/`, a static page that uses the API. Choose **Admin** and enter the master key to create, change and disable tenants and to replace their keys; choose **Tenant** and enter a tenant key to see that tenant's bookings (with the changes each email made), its emails (with the reason a failed one was not applied, and the raw email) and to manage its tours. The key is kept only in the browser tab (`sessionStorage`) and sent with each API request, so serve TourGarden over HTTPS in production.
+
 ## Configuration
 
 Environment variables:

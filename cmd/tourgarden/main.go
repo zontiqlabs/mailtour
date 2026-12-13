@@ -22,6 +22,7 @@ import (
 	"github.com/zontiqlabs/tourgarden/internal/config"
 	"github.com/zontiqlabs/tourgarden/internal/db"
 	"github.com/zontiqlabs/tourgarden/internal/extract"
+	"github.com/zontiqlabs/tourgarden/internal/portal"
 	"github.com/zontiqlabs/tourgarden/internal/worker"
 )
 
@@ -62,9 +63,14 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	// The API answers everything under /v1; the web portal is served from every other path.
+	mux := http.NewServeMux()
+	mux.Handle("/v1/", handler)
+	mux.Handle("/", portal.Handler())
+
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           handler,
+		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       2 * time.Minute,
 		WriteTimeout:      2 * time.Minute,

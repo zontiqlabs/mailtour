@@ -1,0 +1,9 @@
+body { font-family: sans-serif; margin: 1em; }
+table { border-collapse: collapse; margin: 0.5em 0; }
+th, td { border: 1px solid #999; padding: 0.25em 0.5em; text-align: left; vertical-align: top; }
+td ul { margin: 0; padding-left: 1.2em; }
+form, fieldset { margin: 0.5em 0; }
+nav a, nav button { margin-right: 0.75em; }
+.error { color: #b00; }
+.notice { border: 1px solid #999; padding: 0.5em; }
+code { word-break: break-all; }
