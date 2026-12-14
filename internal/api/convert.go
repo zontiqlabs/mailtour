@@ -22,9 +22,12 @@ func pageLimit(limit *int32) int32 {
 
 // Cursors are opaque to clients: base64url-encoded JSON of the last item's sort key.
 
+// bookingCursor is the last booking of a page: its sort key and ID. Sort is empty for
+// activityTime, as in cursors from before bookings could be sorted otherwise.
 type bookingCursor struct {
-	ActivityTime time.Time `json:"t"`
-	ID           uuid.UUID `json:"id"`
+	Sort BookingSort `json:"s,omitempty"`
+	Time time.Time   `json:"t"`
+	ID   uuid.UUID   `json:"id"`
 }
 
 type emailCursor struct {

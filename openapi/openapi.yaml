@@ -123,10 +123,20 @@ paths:
     get:
       operationId: listBookings
       summary: List bookings
-      description: Sorted by `activityTime`, earliest first. Canceled bookings are included.
+      description: |-
+        Sorted by `sort`: `activityTime` earliest first, `createdAt` and `updatedAt` newest first; ties
+        by `id` in the same direction. Canceled bookings are included.
       parameters:
         - $ref: '#/components/parameters/PageParameters.limit'
         - $ref: '#/components/parameters/PageParameters.cursor'
+        - name: sort
+          in: query
+          required: false
+          description: The order of the list. A `cursor` works only with the `sort` it was returned for.
+          schema:
+            $ref: '#/components/schemas/BookingSort'
+            default: activityTime
+          explode: false
         - name: activityFrom
           in: query
           required: false
@@ -963,6 +973,13 @@ components:
           type: string
           description: Pass as `cursor` to get the next page. Absent on the last page.
       description: One page of a list.
+    BookingSort:
+      type: string
+      enum:
+        - activityTime
+        - createdAt
+        - updatedAt
+      description: The order of a booking list.
     BookingStatus:
       type: string
       enum:

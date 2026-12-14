@@ -296,6 +296,164 @@ func (q *Queries) ListBookings(ctx context.Context, arg ListBookingsParams) ([]B
 	return items, nil
 }
 
+const listBookingsByCreated = `-- name: ListBookingsByCreated :many
+SELECT id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, platform, reference, created_at, updated_at FROM bookings
+WHERE tenant_id = $1
+  AND ($2::timestamptz IS NULL OR activity_time >= $2)
+  AND ($3::timestamptz IS NULL OR activity_time < $3)
+  AND ($4::uuid IS NULL OR tour_id = $4)
+  AND ($5::text IS NULL OR platform = $5)
+  AND ($6::text IS NULL OR reference = $6)
+  AND ($7::timestamptz IS NULL OR updated_at >= $7)
+  AND ($8::timestamptz IS NULL
+       OR (created_at, id) < ($8, $9::uuid))
+ORDER BY created_at DESC, id DESC
+LIMIT $10
+`
+
+type ListBookingsByCreatedParams struct {
+	TenantID     uuid.UUID
+	ActivityFrom *time.Time
+	ActivityTo   *time.Time
+	TourID       *uuid.UUID
+	Platform     *string
+	Reference    *string
+	UpdatedSince *time.Time
+	BeforeTime   *time.Time
+	BeforeID     *uuid.UUID
+	RowLimit     int32
+}
+
+// ListBookings sorted by created_at, then id, newest first. The page starts after (before_time,
+// before_id) when given.
+func (q *Queries) ListBookingsByCreated(ctx context.Context, arg ListBookingsByCreatedParams) ([]Booking, error) {
+	rows, err := q.db.Query(ctx, listBookingsByCreated,
+		arg.TenantID,
+		arg.ActivityFrom,
+		arg.ActivityTo,
+		arg.TourID,
+		arg.Platform,
+		arg.Reference,
+		arg.UpdatedSince,
+		arg.BeforeTime,
+		arg.BeforeID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Booking{}
+	for rows.Next() {
+		var i Booking
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.TourID,
+			&i.Status,
+			&i.ActivityTime,
+			&i.Adults,
+			&i.Children,
+			&i.Infants,
+			&i.Seniors,
+			&i.CustomerName,
+			&i.CustomerPhone,
+			&i.CustomerEmail,
+			&i.PickupAddress,
+			&i.Platform,
+			&i.Reference,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBookingsByUpdated = `-- name: ListBookingsByUpdated :many
+SELECT id, tenant_id, tour_id, status, activity_time, adults, children, infants, seniors, customer_name, customer_phone, customer_email, pickup_address, platform, reference, created_at, updated_at FROM bookings
+WHERE tenant_id = $1
+  AND ($2::timestamptz IS NULL OR activity_time >= $2)
+  AND ($3::timestamptz IS NULL OR activity_time < $3)
+  AND ($4::uuid IS NULL OR tour_id = $4)
+  AND ($5::text IS NULL OR platform = $5)
+  AND ($6::text IS NULL OR reference = $6)
+  AND ($7::timestamptz IS NULL OR updated_at >= $7)
+  AND ($8::timestamptz IS NULL
+       OR (updated_at, id) < ($8, $9::uuid))
+ORDER BY updated_at DESC, id DESC
+LIMIT $10
+`
+
+type ListBookingsByUpdatedParams struct {
+	TenantID     uuid.UUID
+	ActivityFrom *time.Time
+	ActivityTo   *time.Time
+	TourID       *uuid.UUID
+	Platform     *string
+	Reference    *string
+	UpdatedSince *time.Time
+	BeforeTime   *time.Time
+	BeforeID     *uuid.UUID
+	RowLimit     int32
+}
+
+// ListBookings sorted by updated_at, then id, newest first. The page starts after (before_time,
+// before_id) when given.
+func (q *Queries) ListBookingsByUpdated(ctx context.Context, arg ListBookingsByUpdatedParams) ([]Booking, error) {
+	rows, err := q.db.Query(ctx, listBookingsByUpdated,
+		arg.TenantID,
+		arg.ActivityFrom,
+		arg.ActivityTo,
+		arg.TourID,
+		arg.Platform,
+		arg.Reference,
+		arg.UpdatedSince,
+		arg.BeforeTime,
+		arg.BeforeID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Booking{}
+	for rows.Next() {
+		var i Booking
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.TourID,
+			&i.Status,
+			&i.ActivityTime,
+			&i.Adults,
+			&i.Children,
+			&i.Infants,
+			&i.Seniors,
+			&i.CustomerName,
+			&i.CustomerPhone,
+			&i.CustomerEmail,
+			&i.PickupAddress,
+			&i.Platform,
+			&i.Reference,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateBooking = `-- name: UpdateBooking :one
 UPDATE bookings SET
     tour_id = $1,

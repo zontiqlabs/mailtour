@@ -58,6 +58,18 @@ model Booking {
   updatedAt: utcDateTime;
 }
 
+/** The order of a booking list. */
+enum BookingSort {
+  /** By `activityTime`, earliest first. */
+  activityTime,
+
+  /** By `createdAt`, newest first. */
+  createdAt,
+
+  /** By `updatedAt`, newest first. */
+  updatedAt,
+}
+
 enum BookingAction {
   create,
   update,
@@ -95,12 +107,18 @@ model BookingChange {
 @useAuth(TenantKey)
 @tag("bookings")
 interface Bookings {
-  /** Sorted by `activityTime`, earliest first. Canceled bookings are included. */
+  /**
+   * Sorted by `sort`: `activityTime` earliest first, `createdAt` and `updatedAt` newest first; ties
+   * by `id` in the same direction. Canceled bookings are included.
+   */
   @summary("List bookings")
   @get
   @operationId("listBookings")
   list(
     ...PageParameters,
+
+    /** The order of the list. A `cursor` works only with the `sort` it was returned for. */
+    @query sort?: BookingSort = BookingSort.activityTime,
 
     /** Only bookings at or after this time. */
     @query activityFrom?: utcDateTime,

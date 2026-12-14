@@ -363,28 +363,34 @@ async function tenantBookings(params) {
   const [{ tours, name }, page_] = await Promise.all([
     tourNames(),
     api("GET", `/v1/bookings${query({
-      reference: params.get("reference"), tourId: params.get("tour"), cursor: params.get("cursor"),
+      reference: params.get("reference"), tourId: params.get("tour"), sort: params.get("sort"),
+      cursor: params.get("cursor"),
     })}`),
   ]);
 
   const reference = h("input", { value: params.get("reference") || "" });
   const tour = h("select", null, h("option", { value: "" }, "All tours"),
     tours.map((t) => h("option", { value: t.id, selected: t.id === params.get("tour") }, t.name)));
+  const sort = h("select", null, [
+    ["", "Activity time (earliest first)"], ["createdAt", "Created (newest first)"],
+    ["updatedAt", "Updated (newest first)"],
+  ].map(([value, label]) => h("option", { value, selected: value === (params.get("sort") || "") }, label)));
   const filter = h("form", null,
-    h("label", null, "Reference ", reference), " ", h("label", null, "Tour ", tour), " ", h("button", null, "Filter"));
+    h("label", null, "Reference ", reference), " ", h("label", null, "Tour ", tour), " ",
+    h("label", null, "Sort ", sort), " ", h("button", null, "Filter"));
   filter.addEventListener("submit", (e) => {
     e.preventDefault();
-    location.hash = `#/bookings${query({ reference: reference.value.trim(), tour: tour.value })}`;
+    location.hash = `#/bookings${query({ reference: reference.value.trim(), tour: tour.value, sort: sort.value })}`;
   });
 
   const rows = page_.items.map((b) => [
     fmtTime(b.activityTime, tz), name.get(b.tourId) || b.tourId, b.platform,
     link(`#/bookings/${encodeURIComponent(b.id)}`, b.reference), b.status, fmtTickets(b.tickets),
-    b.customer?.name || "", fmtTime(b.updatedAt, tz),
+    b.customer?.name || "", fmtTime(b.createdAt, tz), fmtTime(b.updatedAt, tz),
   ]);
   page.content.replaceChildren(
     h("h2", null, "Bookings"), filter,
-    table(["Activity time", "Tour", "Platform", "Reference", "Status", "Tickets", "Customer", "Updated"], rows),
+    table(["Activity time", "Tour", "Platform", "Reference", "Status", "Tickets", "Customer", "Created", "Updated"], rows),
     pager(params, page_.nextCursor));
 }
 
