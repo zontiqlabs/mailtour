@@ -1,6 +1,7 @@
 // Mailtour portal: a client of the API. The admin logs in with the admin key and manages
 // tenants; a tenant logs in with its key and sees its bookings, emails and tours. The key is kept
-// in sessionStorage, so it is gone when the tab is closed.
+// in localStorage, so the user stays logged in on this device until they log out or the key stops
+// working (a 401 logs them out).
 //
 // Everything that comes from the API is put on the page as text (textContent), never as HTML.
 "use strict";
@@ -17,10 +18,10 @@ const ROLES = {
 };
 
 const session = {
-  get role() { return sessionStorage.getItem("role") === "admin" ? "admin" : "tenant"; },
-  get key() { return sessionStorage.getItem("key"); },
-  logIn(role, key) { sessionStorage.setItem("role", role); sessionStorage.setItem("key", key); },
-  logOut() { sessionStorage.removeItem("key"); cache.tenant = null; },
+  get role() { return localStorage.getItem("role") === "admin" ? "admin" : "tenant"; },
+  get key() { return localStorage.getItem("key"); },
+  logIn(role, key) { localStorage.setItem("role", role); localStorage.setItem("key", key); },
+  logOut() { localStorage.removeItem("key"); cache.tenant = null; },
 };
 
 // Per page load: the logged-in tenant.
