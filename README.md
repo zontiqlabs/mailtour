@@ -6,6 +6,8 @@ Tour operators get an email from GetYourGuide, Viator or Airbnb for every new bo
 Mailtour reads these emails with LLM and keeps an up-to-date list of bookings, with the history of each one. 
 Other systems read the bookings through a REST API, so they don't need an integration with every platform.
 
+Mailtour plays well with [TourLatch](https://tourlatch.com).
+
 ## Supported platforms
 
 | Platform     | Emails sent from                |
