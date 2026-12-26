@@ -7,7 +7,7 @@ COPY cmd ./cmd
 COPY internal ./internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/mailtour ./cmd/mailtour
 
-FROM alpine:3.25.0
+FROM alpine:3.25.1
 RUN addgroup -S -g 65532 mailtour && adduser -S -D -H -u 65532 -G mailtour mailtour
 COPY --from=build /out/mailtour /usr/local/bin/mailtour
 USER mailtour
