@@ -8,8 +8,8 @@ tool (
 )
 
 require (
-	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2
-	github.com/anthropics/anthropic-sdk-go/v2 v2.23.0
+	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.3
+	github.com/anthropics/anthropic-sdk-go/v2 v2.27.0
 	github.com/emersion/go-msgauth v0.7.1
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/go-chi/chi/v5 v5.5.0
@@ -30,7 +30,7 @@ require (
 	dario.cat/mergo v1.0.2 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/Azure/go-ansiterm v0.0.0-20261006220739-8c912ac31dd4 // indirect
-	github.com/JohannesKaufmann/dom v0.3.1 // indirect
+	github.com/JohannesKaufmann/dom v0.3.2 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
